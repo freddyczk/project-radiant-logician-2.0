@@ -12,7 +12,10 @@
 (function initTamaNekoApp() {
   "use strict";
 
-  const API_BASE = "http://127.0.0.1:8000";
+  const API_BASE =
+  window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
+    ? "http://127.0.0.1:8000"
+    : "https://tama-neko-2.onrender.com";
   const TOKEN_KEY = "tn2_token";
   const FACT_CATEGORIES = ["Hobby", "Job", "Family", "Habit", "Goal", "Personal"];
 
