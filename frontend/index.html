@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tama-Neko — Radiant Sanctuary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Layered Sunlit Sanctuary Sky & Rolling Meadow Backdrop -->
+  <div class="world-backdrop" aria-hidden="true">
+    <div class="world-sun"></div>
+    <div class="world-cloud cloud-a"></div>
+    <div class="world-cloud cloud-b"></div>
+    <div class="world-hill hill-far"></div>
+    <div class="world-hill hill-mid"></div>
+    <div class="world-hill hill-near"></div>
+    <div class="world-fireflies">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SLIM TOP SANCTUARY BAR
+  ========================================================== -->
+  <header id="app-header" class="rpg-topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="sanctuary-crest">
+          <img
+            src="assets/logo.jpg"
+            alt="Tama-Neko Radiant Sanctuary"
+            class="header-logo-img"
+          >
+        </div>
+
+        <div class="brand-text">
+          <h1 class="brand-title">Tama-Neko</h1>
+          <p class="brand-subtitle">Radiant Sanctuary</p>
+        </div>
+
+        <div id="header-active-pill" class="companion-pill hidden" title="Active sanctuary companion">
+          <span class="companion-pill-dot"></span>
+          <span id="header-active-name">No Companion</span>
+          <span id="header-active-combo" class="pixel-chip">#0000</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="api-status-badge" type="button" class="api-status-pill" title="Click to check sanctuary connection">
+          <span id="api-status-dot" class="status-dot status-checking"></span>
+          <span id="api-status-text">Connecting…</span>
+        </button>
+
+        <div id="header-auth-actions" class="header-auth-actions hidden">
+          <button id="btn-open-adopt" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm">
+            + Adopt
+          </button>
+          <button id="btn-export-sanctuary" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
+            Export
+          </button>
+          <button id="btn-logout" type="button" class="rpg-btn rpg-btn-soft rpg-btn-sm">
+            Log Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="sanctuary-shell">
+    <!-- =========================================================
+         AUTH VIEW (Welcome Gate with Custom Brand Logo)
+    ========================================================== -->
+    <section id="auth-view" class="auth-view">
+      <div class="rpg-panel auth-card">
+        <div class="auth-logo-wrap">
+          <img
+            src="assets/logo.jpg"
+            alt="Tama-Neko Radiant Sanctuary"
+            class="auth-logo-img"
+          >
+        </div>
+
+        <h2 class="auth-heading">Welcome to Tama-Neko</h2>
+        <p class="auth-lead">
+          Adopt realistic lucky companions across <strong>3,600</strong> classic looks, care for them daily, and gather rare grounded insights up to Level 88.
+        </p>
+
+        <div class="auth-tabs" role="tablist" aria-label="Account mode">
+          <button id="auth-tab-login" type="button" class="auth-tab active" role="tab" aria-selected="true">
+            Log In
+          </button>
+          <button id="auth-tab-signup" type="button" class="auth-tab" role="tab" aria-selected="false">
+            Sign Up
+          </button>
+        </div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="field-group">
+            <label for="auth-email">Email Address</label>
+            <input
+              id="auth-email"
+              type="email"
+              autocomplete="email"
+              placeholder="you@sanctuary.dev"
+              required
+            >
+          </div>
+
+          <div class="field-group">
+            <label for="auth-password">Password</label>
+            <div class="password-wrap">
+              <input
+                id="auth-password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="At least 6 characters"
+                minlength="6"
+                required
+              >
+              <button
+                id="btn-toggle-password"
+                type="button"
+                class="btn-password-toggle"
+                aria-label="Toggle password visibility"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div id="auth-feedback" class="inline-alert hidden" role="alert"></div>
+
+          <button id="btn-auth-submit" type="submit" class="rpg-btn rpg-btn-gold rpg-btn-full">
+            Enter Sanctuary ▶
+          </button>
+        </form>
+
+        <p id="auth-api-note" class="auth-footer-note">
+          Connected to <code>http://127.0.0.1:8000</code> · Radiant Sanctuary
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MAIN SANCTUARY VIEW (Logged In)
+    ========================================================== -->
+    <section id="app-view" class="app-view hidden">
+      <!-- 1. MY SANCTUARY COMPANIONS STRIP -->
+      <section id="sanctuary-strip" class="rpg-panel companions-strip-panel" aria-label="My Sanctuary Companions">
+        <div class="companions-header">
+          <div class="companions-title-group">
+            <h2>My Sanctuary Companions</h2>
+            <span id="collection-progress-badge" class="pixel-badge badge-gold">0 / 3,600 Collected</span>
+          </div>
+
+          <div class="companions-filters">
+            <input
+              id="sanctuary-search"
+              type="search"
+              class="input-pill"
+              placeholder="Search name or code…"
+              aria-label="Search companions by name or appearance code"
+            >
+            <select id="sanctuary-species-filter" class="select-pill" aria-label="Filter by species">
+              <option value="">All 8 Species</option>
+              <option value="cat">Calico Cat</option>
+              <option value="rabbit">Lop Rabbit</option>
+              <option value="shiba">Shiba Inu</option>
+              <option value="dove">White Dove</option>
+              <option value="goldfish">Ryukin Goldfish</option>
+              <option value="tortoise">Star Tortoise</option>
+              <option value="hamster">Golden Hamster</option>
+              <option value="hedgehog">Pygmy Hedgehog</option>
+            </select>
+            <select id="sanctuary-sort" class="select-pill" aria-label="Sort companions">
+              <option value="newest">Sort: Newest</option>
+              <option value="affinity">Sort: Highest Bond</option>
+              <option value="level">Sort: Highest Level</option>
+              <option value="combo_id">Sort: Number #</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sanctuary-error" class="inline-alert alert-error hidden" role="alert"></div>
+
+        <div id="sanctuary-cards" class="companions-rail"></div>
+
+        <div id="sanctuary-empty" class="companions-empty hidden">
+          <p id="sanctuary-empty-text">No companions in your sanctuary yet! Open the Adoption Studio to welcome your first lucky pet.</p>
+          <button id="btn-empty-adopt" type="button" class="rpg-btn rpg-btn-gold">
+            + Open Adoption Studio
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. CENTER HERO SUNLIT HABITAT STAGE -->
+      <section id="active-pet-panel" class="habitat-stage-frame" aria-label="Sunlit companion habitat">
+        <div class="habitat-sky-layer" aria-hidden="true">
+          <div class="habitat-sun-disc"></div>
+          <div class="habitat-cloud hc-1"></div>
+          <div class="habitat-cloud hc-2"></div>
+          <div class="habitat-hill-back"></div>
+          <div class="habitat-hill-front"></div>
+          <div class="habitat-sparkles">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <!-- Empty Habitat Prompt -->
+        <div id="no-pet-stage" class="no-pet-stage hidden">
+          <div class="rpg-panel no-pet-card">
+            <span class="pixel-badge badge-emerald">SUNLIT SANCTUARY</span>
+            <h3>Your Meadow Is Ready!</h3>
+            <p>Choose from 8 realistic lucky animals and 3,600 classic combinations to welcome your first companion.</p>
+            <button id="btn-stage-adopt" type="button" class="rpg-btn rpg-btn-gold">
+              + Adopt Your First Companion
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Companion Diorama + Floating Stat Card -->
+        <div id="active-pet-content" class="habitat-hero-grid hidden">
+          <div class="habitat-creature-zone">
+            <div class="habitat-top-ribbons">
+              <span id="pet-species-tier-badge" class="pixel-badge badge-emerald">Calico Cat</span>
+              <span id="pet-combo-badge" class="pixel-badge badge-gold">#0001 / 3,600</span>
+              <span id="pet-code-badge" class="pixel-code-tag">CAT-IVR-SLD-GBL-RED</span>
+            </div>
+
+            <div class="pedestal-showcase">
+              <div id="pet-joy-burst" class="pet-joy-burst" aria-hidden="true"></div>
+              <button
+                id="pet-svg-stage"
+                type="button"
+                class="pet-svg-stage"
+                title="Click your companion to say hello!"
+                aria-label="Interact with your active companion"
+              ></button>
+              <div class="grassy-pedestal" aria-hidden="true">
+                <div class="pedestal-grass-top"></div>
+                <div class="pedestal-tufts">
+                  <span class="tuft t1"></span>
+                  <span class="tuft t2"></span>
+                  <span class="tuft t3"></span>
+                  <span class="flower f1"></span>
+                  <span class="flower f2"></span>
+                </div>
+              </div>
+            </div>
+
+            <p id="pet-appearance-summary" class="habitat-caption-pill"></p>
+          </div>
+
+          <!-- Right Flank: Companion Status & Care Card -->
+          <aside class="rpg-panel hud-stat-card" aria-label="Companion status and care actions">
+            <div class="hud-name-bar">
+              <form id="rename-form" class="rename-form">
+                <input
+                  id="pet-rename-input"
+                  type="text"
+                  maxlength="40"
+                  placeholder="Companion name"
+                  aria-label="Rename active pet"
+                  required
+                >
+                <button id="btn-rename-pet" type="submit" class="rpg-btn rpg-btn-cream rpg-btn-xs">
+                  Rename
+                </button>
+              </form>
+              <button
+                id="btn-toggle-favorite"
+                type="button"
+                class="btn-fav-heart"
+                aria-label="Toggle favorite pet"
+                title="Toggle favorite companion"
+              >
+                ☆
+              </button>
+            </div>
+
+            <div class="hud-level-mood-row">
+              <span id="pet-fortune-level" class="pixel-badge badge-level">LV. 1 / 88</span>
+              <span id="pet-insight-odds" class="pixel-badge badge-gold" title="Chance of a rare practical insight (scales from 1/88 at Lv.1 to 1/8 at Lv.88)">
+                Insight Odds: 1/88
+              </span>
+            </div>
+
+            <div class="hud-mood-row">
+              <span id="pet-mood-badge" class="mood-pill">Mood: Cheerful ♪</span>
+              <span id="pet-low-bond-note" class="low-bond-note hidden">Low bond (&lt;35): odds halved</span>
+            </div>
+
+            <!-- Bond Gauge -->
+            <div class="rpg-gauge-box">
+              <div class="gauge-label-row">
+                <span class="pixel-label">BOND</span>
+                <span id="pet-affinity-text" class="pixel-value">50 / 100</span>
+              </div>
+              <div class="rpg-gauge-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="pet-affinity-track">
+                <div id="pet-affinity-bar" class="rpg-gauge-fill" style="width: 50%;"></div>
+              </div>
+              <div class="gauge-meta-row">
+                <span id="pet-meta-counts" class="meta-counts">0 memories · 0 chats</span>
+                <span class="tap-hint">Tap pet to cheer!</span>
+              </div>
+            </div>
+
+            <!-- Tactile Care Buttons -->
+            <div class="care-pad-grid" aria-label="Care actions">
+              <button id="btn-care-feed" type="button" class="rpg-btn care-btn care-feed" data-action="feed" title="Feed healthy treats (+10 bond, +1 level)">
+                <span class="care-btn-main">🍎 Feed</span>
+                <span class="care-btn-sub">+10 Bond</span>
+              </button>
+              <button id="btn-care-play" type="button" class="rpg-btn care-btn care-play" data-action="play" title="Play in the sunlit yard (+8 bond, +1 level)">
+                <span class="care-btn-main">🪁 Play</span>
+                <span class="care-btn-sub">+8 Bond</span>
+              </button>
+              <button id="btn-care-bless" type="button" class="rpg-btn care-btn care-train" data-action="bless" title="Practice calm daily focus (+6 bond, +1 level)">
+                <span class="care-btn-main">🌿 Focus</span>
+                <span class="care-btn-sub">+6 Bond</span>
+              </button>
+              <button id="btn-care-pet" type="button" class="rpg-btn care-btn care-rest" data-action="pet" title="Gentle pats and quiet rest (+5 bond, +1 level)">
+                <span class="care-btn-main">💛 Pet</span>
+                <span class="care-btn-sub">+5 Bond</span>
+              </button>
+            </div>
+
+            <div class="hud-footer-actions">
+              <button id="btn-customize-pet" type="button" class="rpg-btn rpg-btn-sky rpg-btn-sm">
+                ✨ Customize Look
+              </button>
+              <button id="btn-release-pet" type="button" class="rpg-btn rpg-btn-coral-outline rpg-btn-sm">
+                Release
+              </button>
+            </div>
+
+            <div id="pet-panel-error" class="inline-alert alert-error hidden" role="alert"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 3. TALK TO YOUR LUCKY PET DIALOGUE BOX -->
+      <section id="chat-panel" class="rpg-panel dialogue-box" aria-label="Talk to Your Lucky Pet">
+        <div class="dialogue-header">
+          <div class="speaker-nameplate">
+            <span class="speaker-gem" aria-hidden="true">◆</span>
+            <span id="chat-pet-name">Select a Companion</span>
+          </div>
+          <div class="dialogue-header-right">
+            <span class="pixel-badge badge-sky">Talk to Your Lucky Pet</span>
+            <button id="btn-clear-chat" type="button" class="rpg-btn rpg-btn-soft rpg-btn-xs" disabled>
+              Clear Chat
+            </button>
+          </div>
+        </div>
+
+        <div id="chat-error" class="inline-alert alert-error hidden" role="alert"></div>
+
+        <div id="chat-messages" class="dialogue-scroll" role="log" aria-live="polite">
+          <div class="dialogue-empty">
+            Adopt or select a companion above to say hello, share your day, or listen for a rare grounded insight!
+          </div>
+        </div>
+
+        <div id="chat-typing-indicator" class="dialogue-typing hidden" aria-live="polite">
+          <span class="typing-dots"><i></i><i></i><i></i></span>
+          <span id="chat-typing-text">Listening closely…</span>
+        </div>
+
+        <form id="chat-form" class="dialogue-form">
+          <input
+            id="chat-input"
+            type="text"
+            maxlength="1000"
+            placeholder="Say hello, share your day, or ask your pet for a thought..."
+            autocomplete="off"
+            disabled
+          >
+          <button id="btn-chat-send" type="submit" class="rpg-btn rpg-btn-gold" disabled>
+            Send ▶
+          </button>
+        </form>
+      </section>
+
+      <!-- 4. COLLAPSIBLE TABBED SANCTUARY NOTEBOOK (Memory Vault & Care Logs) -->
+      <section id="bottom-workspace" class="rpg-panel notebook-panel" aria-label="Sanctuary Notebook">
+        <div class="notebook-bar">
+          <div class="workspace-tabs" role="tablist">
+            <button id="tab-btn-facts" type="button" class="notebook-tab active" role="tab" aria-selected="true" aria-controls="tab-panel-facts">
+              📖 Memory Vault
+              <span id="facts-count-badge" class="pixel-chip">0</span>
+            </button>
+            <button id="tab-btn-logs" type="button" class="notebook-tab" role="tab" aria-selected="false" aria-controls="tab-panel-logs">
+              📜 Care Logs
+              <span id="logs-count-badge" class="pixel-chip">0</span>
+            </button>
+          </div>
+
+          <button
+            id="btn-toggle-notebook"
+            type="button"
+            class="rpg-btn rpg-btn-soft rpg-btn-xs"
+            aria-expanded="true"
+            aria-controls="notebook-content"
+          >
+            Hide Notebook ▴
+          </button>
+        </div>
+
+        <div id="notebook-content" class="notebook-content">
+          <!-- Tab 1: Memory Vault (Facts CRUD) -->
+          <div id="tab-panel-facts" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-facts">
+            <div class="facts-controls">
+              <div id="fact-category-pills" class="pill-group" role="group" aria-label="Filter memories by category">
+                <button type="button" class="filter-pill active" data-category="">All</button>
+                <button type="button" class="filter-pill" data-category="Hobby">Hobby</button>
+                <button type="button" class="filter-pill" data-category="Job">Job</button>
+                <button type="button" class="filter-pill" data-category="Family">Family</button>
+                <button type="button" class="filter-pill" data-category="Habit">Habit</button>
+                <button type="button" class="filter-pill" data-category="Goal">Goal</button>
+                <button type="button" class="filter-pill" data-category="Personal">Personal</button>
+              </div>
+              <input
+                id="fact-search-input"
+                type="search"
+                class="input-pill"
+                placeholder="Search memories…"
+                aria-label="Search memory notes"
+              >
+            </div>
+
+            <form id="add-fact-form" class="add-fact-form">
+              <select id="fact-category-select" aria-label="New memory category">
+                <option value="Hobby">Hobby</option>
+                <option value="Job">Job</option>
+                <option value="Family">Family</option>
+                <option value="Habit">Habit</option>
+                <option value="Goal">Goal</option>
+                <option value="Personal">Personal</option>
+              </select>
+              <input
+                id="fact-detail-input"
+                type="text"
+                maxlength="240"
+                placeholder="Save a personal note (e.g., Enjoys quiet morning tea before work)…"
+                aria-label="New memory note detail"
+                required
+              >
+              <button id="btn-add-fact" type="submit" class="rpg-btn rpg-btn-emerald">
+                + Add Note
+              </button>
+            </form>
+
+            <div id="facts-error" class="inline-alert alert-error hidden" role="alert"></div>
+            <div id="facts-list" class="facts-list"></div>
+          </div>
+
+          <!-- Tab 2: Care Logs -->
+          <div id="tab-panel-logs" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-logs">
+            <div class="logs-toolbar">
+              <p class="logs-hint">Latest 30 care and chat entries for your active companion.</p>
+              <button id="btn-refresh-logs" type="button" class="rpg-btn rpg-btn-cream rpg-btn-xs">
+                ↻ Refresh
+              </button>
+            </div>
+            <div id="logs-error" class="inline-alert alert-error hidden" role="alert"></div>
+            <div id="logs-list" class="logs-list"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       6-STEP LUCKY PET ADOPTION & APPEARANCE STUDIO MODAL
+  ========================================================== -->
+  <div id="studio-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="studio-modal-title">
+    <div class="rpg-panel modal-dialog modal-studio">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-emerald">3,600 CLASSIC COMBINATIONS</span>
+          <h2 id="studio-modal-title">Adopt a Lucky Companion</h2>
+          <p id="studio-modal-subtitle" class="modal-subtitle">
+            Personalize your companion in 6 simple steps across 8 realistic lucky animals.
+          </p>
+        </div>
+        <button id="btn-close-studio" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close studio">
+          ✕
+        </button>
+      </div>
+
+      <div class="studio-body">
+        <!-- Live Sunlit Preview Stage -->
+        <div class="studio-preview-col">
+          <div class="studio-meadow-stage">
+            <div class="studio-sun-glow" aria-hidden="true"></div>
+            <div id="studio-svg-preview" class="studio-svg-preview"></div>
+            <div class="studio-grass-disc" aria-hidden="true"></div>
+          </div>
+
+          <div class="studio-meta-grid">
+            <span id="studio-combo-id" class="pixel-badge badge-gold">#0001 / 3,600</span>
+            <span id="studio-appearance-code" class="pixel-code-tag">CAT-IVR-SLD-GBL-RED</span>
+          </div>
+
+          <p id="studio-summary-text" class="studio-summary-text"></p>
+
+          <div id="studio-owned-warning" class="inline-alert alert-warn hidden" role="status"></div>
+
+          <div class="studio-discovery-bar">
+            <button id="btn-studio-random" type="button" class="rpg-btn rpg-btn-sky rpg-btn-full">
+              🎲 Lucky Roll (1–3,600)
+            </button>
+            <div class="jump-id-group">
+              <input
+                id="studio-jump-id"
+                type="number"
+                min="1"
+                max="3600"
+                placeholder="#1–3600"
+                aria-label="Jump to combination number 1 through 3600"
+              >
+              <button id="btn-studio-jump" type="button" class="rpg-btn rpg-btn-cream">
+                Jump
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exact 6-Step Studio Controls Column -->
+        <div class="studio-controls-col">
+          <!-- Step 1: Choose Species + Animal Lore Card -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <h3>1. Choose Species (8 Lucky Animals)</h3>
+              <span class="studio-hint">450 looks per species</span>
+            </div>
+            <div id="studio-species-grid" class="species-grid"></div>
+
+            <!-- Clean Animal Lore Card right below Species Grid -->
+            <div id="studio-lore-card" class="lore-card" aria-live="polite">
+              <div class="lore-card-header">
+                <strong id="studio-lore-title">Calico Cat</strong>
+                <span class="lore-tag">Heritage &amp; Meaning</span>
+              </div>
+              <div class="lore-item">
+                <span class="lore-label">Origin:</span>
+                <span id="studio-lore-origin"></span>
+              </div>
+              <div class="lore-item">
+                <span class="lore-label">Lucky Story:</span>
+                <span id="studio-lore-story"></span>
+              </div>
+              <div class="lore-item">
+                <span class="lore-label">What It Brings Today:</span>
+                <span id="studio-lore-modern"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Coat / Color (6 realistic colors) -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <h3>2. Coat / Color</h3>
+              <span class="studio-hint">6 realistic coats</span>
+            </div>
+            <div id="studio-primary-options" class="swatch-grid"></div>
+          </div>
+
+          <!-- Step 3: Pattern (3 realistic patterns) -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <h3>3. Pattern</h3>
+              <span class="studio-hint">3 classic markings</span>
+            </div>
+            <div id="studio-secondary-options" class="swatch-grid"></div>
+          </div>
+
+          <!-- Step 4: Lucky Accessory (5 realistic accessories) -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <h3>4. Lucky Accessory</h3>
+              <span class="studio-hint">5 classic charms</span>
+            </div>
+            <div id="studio-tertiary-options" class="swatch-grid"></div>
+          </div>
+
+          <!-- Step 5: Collar / Band Color (5 realistic lucky colors) -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <h3>5. Collar / Band Color</h3>
+              <span class="studio-hint">5 lucky colors</span>
+            </div>
+            <div id="studio-collar-options" class="swatch-grid"></div>
+          </div>
+
+          <!-- Step 6: Companion Name + Suggested Names Dropdown -->
+          <div class="studio-section studio-name-section">
+            <div class="studio-section-head">
+              <label for="studio-pet-name" class="studio-step-label">6. Companion Name</label>
+              <span class="studio-hint">Type your own or pick a suggestion</span>
+            </div>
+
+            <select id="studio-suggested-names" aria-label="Suggested companion names with meanings">
+              <option value="">✨ Pick a suggested lucky name (optional)…</option>
+            </select>
+
+            <input
+              id="studio-pet-name"
+              type="text"
+              maxlength="40"
+              placeholder="e.g., Fuku, Mochi, Kibo, Clover…"
+              required
+            >
+
+            <label id="studio-active-wrap" class="checkbox-row">
+              <input id="studio-set-active" type="checkbox" checked>
+              <span>Place immediately on the sunlit meadow as my active companion</span>
+            </label>
+          </div>
+
+          <div id="studio-error" class="inline-alert alert-error hidden" role="alert"></div>
+
+          <div class="studio-footer">
+            <button id="btn-cancel-studio" type="button" class="rpg-btn rpg-btn-soft">
+              Cancel
+            </button>
+            <button id="btn-submit-studio" type="button" class="rpg-btn rpg-btn-gold">
+              Adopt into Sanctuary ★
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       CUSTOM CONFIRM RELEASE COMPANION MODAL
+  ========================================================== -->
+  <div id="confirm-release-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="release-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm">
+      <div class="modal-header">
+        <h2 id="release-modal-title">Release Companion?</h2>
+        <button id="btn-close-release" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close confirmation">
+          ✕
+        </button>
+      </div>
+      <div class="confirm-body">
+        <div id="release-pet-preview" class="release-pet-preview"></div>
+        <p id="release-pet-message" class="confirm-message"></p>
+        <p class="confirm-warning">
+          This permanently removes this companion along with its Memory Vault notes, chat history, and care logs.
+        </p>
+        <div id="release-error" class="inline-alert alert-error hidden" role="alert"></div>
+      </div>
+      <div class="confirm-footer">
+        <button id="btn-cancel-release" type="button" class="rpg-btn rpg-btn-cream">
+          Keep Companion
+        </button>
+        <button id="btn-confirm-release" type="button" class="rpg-btn rpg-btn-coral">
+          Yes, Release Pet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Exact Script Load Order -->
+  <script src="catalogClient.js"></script>
+  <script src="petRenderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
