@@ -44,10 +44,21 @@ from backend.auth import (
 from backend.catalog import (
     DEFAULT_COLLAR_COLOR,
     MAX_PET_LEVEL,
+    MIN_WISHING_BOWL_COINS,
     TOTAL_COMBINATIONS,
+    apply_trait_xp,
+    build_trait_progress,
+    compute_pet_age_info,
     get_catalog_summary,
+    get_species_info,
     list_all_combinations,
+    normalize_trait_name,
+    normalize_traits_levels,
+    normalize_traits_xp,
     resolve_by_combo_id,
+    roll_wishing_bowl_adoption,
+    sanitize_avatar_config,
+    sanitize_networking_profile,
     validate_and_resolve_appearance,
 )
 from backend.config import (
@@ -59,6 +70,7 @@ from backend.config import (
 )
 from backend.db import (
     check_v2_1_schema,
+    check_v2_2_phase2_schema,
     check_v2_2_schema,
     fetch_all_dicts,
     fetch_one_dict,
@@ -73,6 +85,7 @@ from backend.schemas import (
     ForgotPasswordRequest,
     PetCreateRequest,
     PetUpdateRequest,
+    ProfileUpdateRequest,
     SignupRequest,
     UpdatePasswordRequest,
 )
@@ -262,7 +275,7 @@ def build_care_status(pet: dict[str, Any], now_utc: datetime | None = None) -> d
 
 
 def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
-    """Attach catalog labels/colors/lore, level alias, GMT+8 odds, and cooldown status."""
+    """Attach catalog labels/colors/lore, 5-stage aging, 8 traits, GMT+8 odds, and cooldowns."""
     enriched = dict(pet)
     collar = str(enriched.get("collar_color") or DEFAULT_COLLAR_COLOR)
     enriched["collar_color"] = collar
@@ -272,32 +285,70 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
     enriched["fortune_level"] = level
     enriched["level"] = level
     enriched["affinity"] = affinity
-    enriched["gender"] = str(enriched.get("gender") or "female")
-    enriched["primary_trait"] = str(enriched.get("primary_trait") or "Prosperous")
+    raw_gender = str(enriched.get("gender") or "female").strip().lower()
+    enriched["gender"] = "male" if raw_gender == "male" else "female"
+    primary_trait = normalize_trait_name(enriched.get("primary_trait"))
+    enriched["primary_trait"] = primary_trait
 
+    traits_levels = normalize_traits_levels(enriched.get("traits_json"))
+    traits_xp = normalize_traits_xp(enriched.get("trait_xp_json"))
+    enriched["traits_json"] = traits_levels
+    enriched["trait_xp_json"] = traits_xp
+    enriched["trait_progress"] = build_trait_progress(traits_levels, traits_xp, primary_trait)
+
+    age_info = compute_pet_age_info(enriched.get("adopted_at") or enriched.get("created_at"))
+    enriched["age_info"] = age_info
+    enriched["age_days"] = age_info["age_days"]
+    enriched["age_stage"] = age_info["stage_key"]
+    enriched["age_stage_label"] = age_info["stage_label"]
+    enriched["age_display"] = age_info["display_label"]
+
+    species_key = str(enriched.get("species", "cat")).strip().lower()
     appearance: dict[str, Any] | None = None
     try:
         appearance = validate_and_resolve_appearance(
-            species=str(enriched.get("species", "")),
+            species=species_key,
             trait_primary=str(enriched.get("trait_primary", "")),
             trait_secondary=str(enriched.get("trait_secondary", "")),
             trait_tertiary=str(enriched.get("trait_tertiary", "")),
             collar_color=collar,
         )
     except ValueError:
-        combo_id = enriched.get("combo_id")
-        if isinstance(combo_id, int) and 1 <= combo_id <= TOTAL_COMBINATIONS:
-            appearance = resolve_by_combo_id(combo_id)
+        appearance = None
 
     if appearance is not None:
         enriched["labels"] = appearance["labels"]
         enriched["colors"] = appearance["colors"]
         enriched["species_info"] = appearance["species_info"]
+    else:
+        # Preserve legacy v2.1 pets (e.g. dove / hamster) cleanly without remapping species
+        try:
+            sp_meta = get_species_info(species_key)
+        except ValueError:
+            sp_meta = get_species_info("cat")
+        enriched["species_info"] = {
+            "id": sp_meta["id"],
+            "name": sp_meta["name"],
+            "active_period": sp_meta.get("active_period", "day"),
+            "region": sp_meta.get("region", "Legacy Sanctuary Companion"),
+            "origin": sp_meta.get("origin", ""),
+            "lucky_story": sp_meta.get("lucky_story", ""),
+            "modern_meaning": sp_meta.get("modern_meaning", ""),
+        }
+        enriched["labels"] = {
+            "species": sp_meta["name"],
+            "tier": "Legacy",
+            "trait_primary": str(enriched.get("trait_primary", "ivory_cream")),
+            "trait_secondary": str(enriched.get("trait_secondary", "solid")),
+            "trait_tertiary": str(enriched.get("trait_tertiary", "gold_bell")),
+            "collar_color": collar,
+            "summary": f"{sp_meta['name']} (Legacy Sanctuary Companion)",
+        }
 
     odds = compute_insight_probability(
         level=level,
         affinity=affinity,
-        species=str(enriched.get("species", "cat")),
+        species=species_key,
     )
     enriched["insight_chance_label"] = odds["insight_chance_label"]
     enriched["insight_chance_percent"] = odds["insight_chance_percent"]
@@ -399,8 +450,14 @@ def _format_profile_response(profile: dict[str, Any]) -> dict[str, Any]:
         else DAILY_CHECKIN_COINS
     )
 
+    sanitized_profile = dict(profile)
+    sanitized_profile["avatar_config"] = sanitize_avatar_config(profile.get("avatar_config"))
+    sanitized_profile["networking_profile"] = sanitize_networking_profile(
+        profile.get("networking_profile")
+    )
+
     return {
-        "profile": profile,
+        "profile": sanitized_profile,
         "checked_in_today": checked_in_today,
         "next_checkin_reward": next_reward,
         "gmt8_date": today.isoformat(),
@@ -425,6 +482,7 @@ def health_check() -> dict[str, Any]:
         "db_connected": db_ok,
         "schema_v2_1_ready": check_v2_1_schema() if db_ok else False,
         "schema_v2_2_ready": check_v2_2_schema() if db_ok else False,
+        "schema_v2_2_phase2_ready": check_v2_2_phase2_schema() if db_ok else False,
         "gemini_configured": is_gemini_configured(),
         "missing_env_count": len(missing),
         "missing_env_vars": missing,
@@ -574,6 +632,55 @@ def get_profile(
         with conn.cursor() as cur:
             profile = ensure_profile(cur, owner_id)
     return _format_profile_response(profile)
+
+
+@app.patch("/profile", tags=["Profile"])
+def update_profile(
+    payload: ProfileUpdateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Update display name, custom SVG avatar configuration, or optional Fortune Networking Card."""
+    provided = payload.model_dump(exclude_none=True)
+    if not provided:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide display_name, avatar_config, or networking_profile to update.",
+        )
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            current = ensure_profile(cur, owner_id)
+
+            set_clauses: list[str] = []
+            params: list[Any] = []
+
+            if payload.display_name is not None:
+                set_clauses.append("display_name = %s")
+                params.append(payload.display_name)
+
+            if payload.avatar_config is not None:
+                clean_avatar = sanitize_avatar_config(payload.avatar_config.model_dump())
+                set_clauses.append("avatar_config = %s::jsonb")
+                params.append(json.dumps(clean_avatar))
+
+            if payload.networking_profile is not None:
+                clean_net = sanitize_networking_profile(payload.networking_profile.model_dump())
+                set_clauses.append("networking_profile = %s::jsonb")
+                params.append(json.dumps(clean_net))
+
+            if not set_clauses:
+                updated_profile = current
+            else:
+                params.append(owner_id)
+                cur.execute(
+                    f"UPDATE public.v2_profiles SET {', '.join(set_clauses)} "
+                    f"WHERE user_id = %s RETURNING *",
+                    tuple(params),
+                )
+                updated_profile = fetch_one_dict(cur)
+                assert updated_profile is not None
+
+    return _format_profile_response(updated_profile)
 
 
 @app.post("/profile/checkin", tags=["Profile"])
@@ -746,37 +853,76 @@ def create_pet(
     payload: PetCreateRequest,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Adopt a new realistic lucky pet from the 3,600-combination catalog (starts at Level 1)."""
+    """Adopt a new companion via the Wishing Bowl ("Wish to Have") offering (>= 33 Lucky Coins).
+
+    - Species is 100% guaranteed.
+    - Coat, Pattern, Accessory, Collar, Gender, and Primary Trait are rolled against
+      hidden internal weights (3/6/8) boosted smoothly by `coin_offering`.
+    - Deducts `coin_offering` atomically inside the same DB transaction.
+    """
+    offering = int(payload.coin_offering)
+    if offering < MIN_WISHING_BOWL_COINS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Wishing Bowl requires a minimum offering of {MIN_WISHING_BOWL_COINS} Lucky Coins.",
+        )
+
     try:
-        appearance = validate_and_resolve_appearance(
+        wish_roll = roll_wishing_bowl_adoption(
             species=payload.species,
-            trait_primary=payload.trait_primary,
-            trait_secondary=payload.trait_secondary,
-            trait_tertiary=payload.trait_tertiary,
-            collar_color=payload.collar_color,
+            wished_primary=payload.trait_primary,
+            wished_secondary=payload.trait_secondary,
+            wished_tertiary=payload.trait_tertiary,
+            wished_collar=payload.collar_color,
+            wished_gender=payload.gender,
+            wished_primary_trait=payload.primary_trait,
+            coin_offering=offering,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    appearance = wish_roll["appearance"]
+    rolled_gender = wish_roll["gender"]
+    rolled_primary_trait = wish_roll["primary_trait"]
+
+    # Give the companion's rolled Primary Trait a Lv. 2 starting spark
+    initial_traits = normalize_traits_levels({rolled_primary_trait: 2})
+    initial_trait_xp = normalize_traits_xp({})
     initial_affinity = 50
     initial_level = 1
 
     with get_db() as conn:
         with conn.cursor() as cur:
+            # Ensure profile exists, then lock row to atomically verify & deduct Lucky Coins
+            ensure_profile(cur, owner_id)
             cur.execute(
-                "SELECT id, name FROM public.v2_pets WHERE owner_id = %s AND combo_id = %s",
-                (owner_id, appearance["combo_id"]),
+                "SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE",
+                (owner_id,),
             )
-            existing = fetch_one_dict(cur)
-            if existing is not None:
+            profile_row = fetch_one_dict(cur)
+            assert profile_row is not None
+            current_coins = int(profile_row.get("lucky_coins") or 0)
+            if current_coins < offering:
                 raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
+                    status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        f"You already adopted combo #{appearance['combo_id']} "
-                        f"({appearance['appearance_code']}) as '{existing['name']}'. "
-                        f"Choose another look from the {TOTAL_COMBINATIONS:,} combinations."
+                        f"Not enough Lucky Coins! You offered {offering} coins, "
+                        f"but your sanctuary pouch has {current_coins}. "
+                        f"Claim your Daily Check-In or lower your offering (min {MIN_WISHING_BOWL_COINS})."
                     ),
                 )
+
+            cur.execute(
+                """
+                UPDATE public.v2_profiles
+                SET lucky_coins = lucky_coins - %s
+                WHERE user_id = %s
+                RETURNING *
+                """,
+                (offering, owner_id),
+            )
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
 
             if payload.set_active:
                 cur.execute(
@@ -785,7 +931,18 @@ def create_pet(
                     (owner_id,),
                 )
 
-            try:
+            cur.execute(
+                """
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'v2_pets'
+                  AND column_name = 'trait_xp_json'
+                LIMIT 1
+                """
+            )
+            has_trait_xp_col = cur.fetchone() is not None
+
+            if has_trait_xp_col:
                 cur.execute(
                     """
                     INSERT INTO public.v2_pets (
@@ -793,10 +950,13 @@ def create_pet(
                         trait_primary, trait_secondary, trait_tertiary, collar_color,
                         combo_id, appearance_code,
                         affinity, fortune_level, bond_xp,
-                        adopted_at, gender, primary_trait,
+                        adopted_at, gender, primary_trait, traits_json, trait_xp_json,
                         is_active, is_favorite
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, now(), %s, %s, %s, FALSE)
+                    VALUES (
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s, 0, now(), %s, %s, %s::jsonb, %s::jsonb, %s, FALSE
+                    )
                     RETURNING *
                     """,
                     (
@@ -812,27 +972,60 @@ def create_pet(
                         appearance["appearance_code"],
                         initial_affinity,
                         initial_level,
-                        payload.gender,
-                        payload.primary_trait,
+                        rolled_gender,
+                        rolled_primary_trait,
+                        json.dumps(initial_traits),
+                        json.dumps(initial_trait_xp),
                         payload.set_active,
                     ),
                 )
-            except psycopg.errors.UniqueViolation as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"Duplicate appearance combo #{appearance['combo_id']} "
-                        f"({appearance['appearance_code']}) for your account."
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO public.v2_pets (
+                        owner_id, name, species, tier,
+                        trait_primary, trait_secondary, trait_tertiary, collar_color,
+                        combo_id, appearance_code,
+                        affinity, fortune_level, bond_xp,
+                        adopted_at, gender, primary_trait, traits_json,
+                        is_active, is_favorite
+                    )
+                    VALUES (
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s, 0, now(), %s, %s, %s::jsonb, %s, FALSE
+                    )
+                    RETURNING *
+                    """,
+                    (
+                        owner_id,
+                        payload.name,
+                        appearance["species"],
+                        appearance["tier"],
+                        appearance["trait_primary"],
+                        appearance["trait_secondary"],
+                        appearance["trait_tertiary"],
+                        appearance["collar_color"],
+                        appearance["combo_id"],
+                        appearance["appearance_code"],
+                        initial_affinity,
+                        initial_level,
+                        rolled_gender,
+                        rolled_primary_trait,
+                        json.dumps(initial_traits),
+                        payload.set_active,
                     ),
-                ) from exc
+                )
 
             pet_row = fetch_one_dict(cur)
             assert pet_row is not None
             pet_id = pet_row["id"]
 
+            gender_sym = "♂" if rolled_gender == "male" else "♀"
             adopt_note = (
-                f"Adopted {pet_row['name']} ({appearance['labels']['summary']}, "
-                f"#{appearance['combo_id']}/{TOTAL_COMBINATIONS})"
+                f"Wishing Bowl adoption ({offering} coins · "
+                f"{wish_roll['wishes_granted_count']}/{wish_roll['total_wishes']} wishes granted): "
+                f"welcomed {pet_row['name']} {gender_sym} ({appearance['labels']['summary']}, "
+                f"Primary: {rolled_primary_trait})"
             )
             cur.execute(
                 """
@@ -855,9 +1048,18 @@ def create_pet(
             )
             welcome_msg = fetch_one_dict(cur)
 
+    formatted_profile = _format_profile_response(updated_profile)
     return {
         "pet": enrich_pet_row(pet_row),
+        "profile": formatted_profile["profile"],
         "welcome_message": welcome_msg,
+        "wishing_result": {
+            "coin_offering": offering,
+            "remaining_coins": int(updated_profile.get("lucky_coins") or 0),
+            "wishes_granted_count": wish_roll["wishes_granted_count"],
+            "total_wishes": wish_roll["total_wishes"],
+            "outcomes": wish_roll["outcomes"],
+        },
     }
 
 
@@ -912,6 +1114,8 @@ def update_pet(
     bond_on_cooldown = False
     cooldown_remaining_seconds = 0
     delta_bond_earned = 0
+    trait_gains: dict[str, int] = {}
+    trait_level_ups: list[dict[str, Any]] = []
     care_log_row: dict[str, Any] | None = None
     facts_for_milestone: list[dict[str, Any]] = []
     updated_row: dict[str, Any] | None = None
@@ -967,23 +1171,6 @@ def update_pet(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         detail=str(exc),
                     ) from exc
-
-                if resolved_appearance["combo_id"] != current["combo_id"]:
-                    cur.execute(
-                        "SELECT id, name FROM public.v2_pets "
-                        "WHERE owner_id = %s AND combo_id = %s AND id <> %s",
-                        (owner_id, resolved_appearance["combo_id"], pet_id),
-                    )
-                    conflict = fetch_one_dict(cur)
-                    if conflict is not None:
-                        raise HTTPException(
-                            status_code=status.HTTP_409_CONFLICT,
-                            detail=(
-                                f"You already own combo #{resolved_appearance['combo_id']} "
-                                f"({resolved_appearance['appearance_code']}) as '{conflict['name']}'. "
-                                f"Choose a different appearance."
-                            ),
-                        )
 
                 set_clauses.extend(
                     [
@@ -1113,7 +1300,7 @@ def update_pet(
                         params.append(utc_now)
                     extra_note = "gentle pat"
 
-                # Apply bond gain & 80-bond leveling if not on spam-friendly pet cooldown
+                # Apply bond gain, 8-trait XP & 80-bond leveling if not on spam-friendly pet cooldown
                 if not bond_on_cooldown:
                     delta_bond_earned = bond_gain
                     new_affinity = min(100, new_affinity + bond_gain)
@@ -1122,7 +1309,28 @@ def update_pet(
                     )
                     stats_updated = True
 
-                    note = f"{action_desc} (+{bond_gain} bond • {extra_note})"
+                    pet_primary_trait = normalize_trait_name(
+                        payload.primary_trait or current.get("primary_trait")
+                    )
+                    upd_traits, upd_trait_xp, trait_gains, trait_level_ups = apply_trait_xp(
+                        current.get("traits_json"),
+                        current.get("trait_xp_json"),
+                        action,
+                        pet_primary_trait,
+                    )
+                    set_clauses.append("traits_json = %s::jsonb")
+                    params.append(json.dumps(upd_traits))
+                    if "trait_xp_json" in current:
+                        set_clauses.append("trait_xp_json = %s::jsonb")
+                        params.append(json.dumps(upd_trait_xp))
+
+                    gains_summary = ", ".join(f"+{g} {t}" for t, g in trait_gains.items())
+                    note = f"{action_desc} (+{bond_gain} bond • {gains_summary} • {extra_note})"
+                    if trait_level_ups:
+                        up_txt = ", ".join(
+                            f"{item['trait']} Lv.{item['new_level']}" for item in trait_level_ups
+                        )
+                        note += f" • Trait Up: {up_txt}"
                     if leveled_up:
                         note += f" ★ Reached LV.{new_level}!"
 
@@ -1231,6 +1439,8 @@ def update_pet(
         "cooldown_remaining_seconds": cooldown_remaining_seconds,
         "leveled_up": leveled_up,
         "golden_fortune_insight": golden_fortune_insight,
+        "trait_gains": trait_gains,
+        "trait_level_ups": trait_level_ups,
     }
 
 
@@ -1565,7 +1775,7 @@ def chat_with_pet(
                         if saved_fact is not None:
                             saved_fact_id = int(saved_fact["id"])
 
-            # Chat earns +2 bond points toward both affinity (0..100) and 80-bond level-ups.
+            # Chat earns +2 bond points + light Curious/Charming trait XP.
             chat_bond_gain = 2
             new_affinity = min(100, int(current_pet["affinity"]) + chat_bond_gain)
             new_level, new_bond_xp, leveled_up = compute_level_progression(
@@ -1573,16 +1783,50 @@ def chat_with_pet(
                 int(current_pet.get("bond_xp") or 0),
                 chat_bond_gain,
             )
-
-            cur.execute(
-                """
-                UPDATE public.v2_pets
-                SET affinity = %s, fortune_level = %s, bond_xp = %s
-                WHERE id = %s AND owner_id = %s
-                RETURNING *
-                """,
-                (new_affinity, new_level, new_bond_xp, pet_id, owner_id),
+            upd_chat_traits, upd_chat_xp, chat_trait_gains, chat_trait_ups = apply_trait_xp(
+                current_pet.get("traits_json"),
+                current_pet.get("trait_xp_json"),
+                "chat",
+                normalize_trait_name(current_pet.get("primary_trait")),
             )
+
+            if "trait_xp_json" in current_pet:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
+                        traits_json = %s::jsonb, trait_xp_json = %s::jsonb
+                    WHERE id = %s AND owner_id = %s
+                    RETURNING *
+                    """,
+                    (
+                        new_affinity,
+                        new_level,
+                        new_bond_xp,
+                        json.dumps(upd_chat_traits),
+                        json.dumps(upd_chat_xp),
+                        pet_id,
+                        owner_id,
+                    ),
+                )
+            else:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
+                        traits_json = %s::jsonb
+                    WHERE id = %s AND owner_id = %s
+                    RETURNING *
+                    """,
+                    (
+                        new_affinity,
+                        new_level,
+                        new_bond_xp,
+                        json.dumps(upd_chat_traits),
+                        pet_id,
+                        owner_id,
+                    ),
+                )
             updated_pet = fetch_one_dict(cur)
             assert updated_pet is not None
 
@@ -1662,6 +1906,8 @@ def chat_with_pet(
         "day_night_bonus_active": bool(ai_result["day_night_bonus_active"]),
         "leveled_up": leveled_up,
         "golden_fortune_insight": golden_fortune_insight,
+        "trait_gains": chat_trait_gains,
+        "trait_level_ups": chat_trait_ups,
         "user_message_id": user_message_id,
         "pet_message_id": pet_message_id,
     }

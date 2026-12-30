@@ -1431,3 +1431,932 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   .floating-bgm input[type="range"] { width: 52px; }
   .toast-stack { bottom: 4.1rem; right: 0.55rem; max-width: calc(100vw - 1.1rem); }
 }
+
+
+/* ============================================================================
+   TAMA-NEKO v2.2 PHASE 2 — 3-DASHBOARD NAV, GENDER BADGES, 8 TRAITS,
+   5-STAGE AGING, WISHING BOWL + REVEAL, FORTUNE WORLD & MY PROFILE
+============================================================================ */
+
+/* Persistent Multi-Page Navigation Bar */
+.main-nav-bar {
+  background: rgba(255, 251, 240, 0.94);
+  border-top: 2px solid rgba(45, 42, 50, 0.14);
+  border-bottom: 3px solid var(--ink);
+  backdrop-filter: blur(8px);
+}
+
+.main-nav-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0.45rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.main-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 1rem;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.94rem;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.12s ease;
+}
+
+.main-nav-tab:hover {
+  transform: translateY(-1px);
+  background: #fef3c7;
+}
+
+.main-nav-tab:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.main-nav-tab.active {
+  background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+  color: #1f1a17;
+}
+
+.nav-pill-tag {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  padding: 0.15rem 0.42rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  border: 1.5px solid var(--ink);
+}
+
+.nav-avatar-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink);
+  background: #fef3c7;
+}
+
+.nav-avatar-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dashboard-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+/* Pokémon-Style Blue ♂ / Pink ♀ Gender Badges */
+.gender-sym,
+.gender-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.gender-sym {
+  width: 20px;
+  height: 20px;
+  font-size: 0.85rem;
+  border: 2px solid var(--ink);
+}
+
+.gender-pill {
+  width: 30px;
+  height: 30px;
+  font-size: 1.05rem;
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.gender-male {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.gender-female {
+  background: #fce7f3;
+  color: #db2777;
+}
+
+.companion-slot-name-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  max-width: 100%;
+}
+
+.companion-slot-gender {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.companion-slot-gender.gender-male {
+  background: transparent;
+  color: #1d4ed8;
+}
+
+.companion-slot-gender.gender-female {
+  background: transparent;
+  color: #db2777;
+}
+
+/* Habitat Bottom Bar & Visual Age Stage Preview Selector */
+.habitat-bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  z-index: 2;
+}
+
+.age-preview-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 251, 240, 0.92);
+  border: 2px solid var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  box-shadow: 0 2px 0 rgba(45, 42, 50, 0.2);
+}
+
+.age-preview-control select {
+  border: 1.5px solid rgba(45, 42, 50, 0.35);
+  border-radius: 999px;
+  padding: 0.16rem 0.5rem;
+  background: #fffdf7;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+/* 5-Stage SVG Aura Animations */
+@keyframes rookieSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.pet-stage-aura-rookie,
+.pet-stage-aura-mature {
+  transform-origin: 110px 116px;
+  animation: rookieSpinSlow 24s linear infinite;
+}
+
+/* 8 Lucky Traits Progress Panel */
+.traits-panel {
+  padding: 1rem 1.2rem;
+}
+
+.traits-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.traits-panel-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  color: var(--ink);
+}
+
+.traits-panel-sub {
+  margin: 0.18rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.traits-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.trait-card {
+  background: #fffdf8;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 0.62rem 0.72rem;
+  box-shadow: 0 3px 0 rgba(45, 42, 50, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.trait-card-primary {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #b45309;
+  box-shadow: 0 3px 0 #b45309;
+}
+
+.trait-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.trait-name {
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.trait-level-tag {
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
+  color: var(--ink);
+  background: rgba(45, 42, 50, 0.08);
+  padding: 0.14rem 0.38rem;
+  border-radius: 8px;
+}
+
+.trait-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e7e5e4;
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+
+.trait-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.trait-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* Wishing Bowl Studio Additions */
+.wish-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1.5px solid #d97706;
+}
+
+.wish-pill.wish-guaranteed {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #059669;
+}
+
+.swatch-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wishing-bowl-box {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #b45309;
+  border-radius: 18px;
+  padding: 0.95rem 1rem;
+  box-shadow: 0 4px 0 rgba(180, 83, 9, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.wishing-bowl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.wishing-bowl-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: #78350f;
+}
+
+.wishing-bowl-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #92400e;
+}
+
+.offering-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.offering-chip {
+  padding: 0.34rem 0.75rem;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.offering-chip:hover {
+  background: #fde68a;
+}
+
+.offering-chip.active {
+  background: #f59e0b;
+  color: #1f1a17;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.offering-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.offering-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #d97706;
+}
+
+.offering-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+  font-size: 0.84rem;
+  color: #78350f;
+}
+
+.offering-num-wrap input {
+  width: 78px;
+  padding: 0.32rem 0.45rem;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  font-weight: 800;
+  text-align: center;
+}
+
+.offering-resonance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: #78350f;
+  padding-top: 0.35rem;
+  border-top: 1.5px dashed rgba(180, 83, 9, 0.35);
+}
+
+.resonance-badge {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #fffdf7;
+  border: 2px solid #d97706;
+  color: #92400e;
+}
+
+/* Wishing Bowl Reveal Animation Modal */
+.modal-reveal {
+  max-width: 560px;
+}
+
+.reveal-stage-glow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.75rem;
+  border-radius: 20px;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.42) 0%, rgba(254, 243, 199, 0.1) 70%);
+  margin-bottom: 0.6rem;
+}
+
+@keyframes revealBounceIn {
+  0% { transform: scale(0.55) translateY(18px); opacity: 0; }
+  65% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.reveal-bounce-in {
+  animation: revealBounceIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  margin-bottom: 0.25rem;
+}
+
+.reveal-coins-note {
+  margin: 0.15rem 0 0.85rem;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.wish-reveal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.wish-outcome-chip {
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  padding: 0.52rem 0.65rem;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  animation: revealBounceIn 0.4s ease both;
+}
+
+.wish-outcome-chip.wish-fulfilled {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #d97706;
+}
+
+.wish-outcome-chip.wish-surprise {
+  background: #f8fafc;
+  border-color: #64748b;
+}
+
+.wish-outcome-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.wish-outcome-detail {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* Dashboard 2: Fortune World 13-Country Map Preview */
+.world-hero-panel {
+  padding: 1.25rem;
+}
+
+.world-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.world-header-row h2 {
+  margin: 0.35rem 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+}
+
+.world-lead {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  max-width: 620px;
+}
+
+.world-net-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 2px solid var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.world-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.9fr);
+  gap: 1rem;
+}
+
+.world-map-canvas {
+  position: relative;
+  min-height: 410px;
+  border-radius: 20px;
+  border: 3px solid var(--ink);
+  background:
+    radial-gradient(circle at 22% 22%, rgba(254, 240, 138, 0.35), transparent 45%),
+    linear-gradient(180deg, #bae6fd 0%, #7dd3fc 48%, #38bdf8 100%);
+  overflow: hidden;
+  box-shadow: inset 0 0 32px rgba(14, 116, 144, 0.2);
+}
+
+.world-map-water-label {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: rgba(15, 23, 42, 0.52);
+  pointer-events: none;
+}
+
+.world-map-pins {
+  position: absolute;
+  inset: 0;
+}
+
+.world-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.56rem;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 0.76rem;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.14s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.world-map-pin:hover,
+.world-map-pin.selected {
+  transform: translate(-50%, -55%) scale(1.07);
+  background: #fde68a;
+  z-index: 3;
+}
+
+.world-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.world-region-card,
+.world-preview-card {
+  background: #fffdf8;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
+  box-shadow: 0 3px 0 rgba(45, 42, 50, 0.16);
+}
+
+.world-region-card h3 {
+  margin: 0.45rem 0 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.world-region-sub {
+  margin: 0 0 0.5rem;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: #047857;
+}
+
+.world-region-desc,
+.world-preview-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.world-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+}
+
+/* Dashboard 3: My Profile (Avatar Builder + Fortune Networking Card) */
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.profile-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.profile-card {
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.profile-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.profile-card-head h2 {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.avatar-builder-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.avatar-preview-frame {
+  width: 148px;
+  height: 148px;
+  border-radius: 22px;
+  border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #fffbeb 0%, #d1fae5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 var(--ink);
+  flex-shrink: 0;
+}
+
+.avatar-identity-fields {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.avatar-identity-fields input,
+.networking-form input,
+.networking-form select,
+.networking-form textarea {
+  width: 100%;
+  padding: 0.56rem 0.78rem;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: #fffdf8;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.profile-field-label {
+  font-weight: 800;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.profile-helper-text {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.avatar-controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.avatar-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.avatar-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.avatar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.avatar-chip:hover {
+  background: #fef3c7;
+}
+
+.avatar-chip.selected {
+  background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.safety-warning-banner {
+  background: #fef2f2;
+  border: 2px solid #dc2626;
+  border-radius: 12px;
+  padding: 0.62rem 0.8rem;
+  color: #991b1b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.optin-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 2px solid #059669;
+  cursor: pointer;
+}
+
+.optin-toggle-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: #059669;
+  cursor: pointer;
+}
+
+.optin-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.86rem;
+}
+
+.optin-toggle-text small {
+  color: #065f46;
+  font-size: 0.76rem;
+}
+
+.networking-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.net-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.net-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.78rem 0.9rem;
+  border-radius: 16px;
+  border: 2.5px dashed var(--ink);
+  background: linear-gradient(180deg, #fffdf8 0%, #fef9c3 100%);
+}
+
+.net-preview-avatar {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.net-preview-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.net-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.net-preview-meta {
+  margin: 0.22rem 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #047857;
+}
+
+.net-preview-bio {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.profile-pdpa-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+/* Fortune Night Compatibility Overrides for Phase 2 Elements */
+body.theme-night .main-nav-bar {
+  background: rgba(15, 23, 42, 0.9);
+  border-bottom-color: #334155;
+}
+
+body.theme-night .world-map-canvas {
+  background:
+    radial-gradient(circle at 22% 22%, rgba(253, 224, 71, 0.16), transparent 45%),
+    linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+}
+
+body.theme-night .world-map-water-label {
+  color: rgba(226, 232, 240, 0.45);
+}
+
+/* Responsive Phase 2 Breakpoints */
+@media (max-width: 960px) {
+  .traits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .world-map-grid,
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .traits-grid,
+  .wish-reveal-grid,
+  .net-two-col {
+    grid-template-columns: 1fr;
+  }
+  .world-map-canvas {
+    min-height: 330px;
+  }
+  .main-nav-tab {
+    font-size: 0.84rem;
+    padding: 0.42rem 0.78rem;
+  }
+}

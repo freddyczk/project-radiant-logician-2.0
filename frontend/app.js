@@ -25,11 +25,21 @@
 
   const state = {
     authMode: "login", // "login" | "signup"
+    activeDashboard: "sanctuary", // "sanctuary" | "world" | "profile"
+    selectedWorldCountry: "MY",
+    agePreviewStage: "", // "" (real auto age) | "infant"|"kid"|"teen"|"rookie"|"mature"
     supabaseClient: null,
     recoveryAccessToken: null,
     profile: null,
     checkedInToday: false,
     nextCheckinReward: 8,
+    avatarDraft: {
+      gender: "female",
+      skin_tone: "warm_peach",
+      hairstyle: "classic_bob",
+      attire: "hoodie",
+      accessory: "none",
+    },
     pets: [],
     allOwnedCombos: new Map(),
     collectedCount: 0,
@@ -66,6 +76,9 @@
       trait_secondary: "solid",
       trait_tertiary: "gold_bell",
       collar_color: "crimson_red",
+      gender: "female",
+      primary_trait: "Prosperous",
+      coin_offering: 33,
     },
   };
 
@@ -73,9 +86,10 @@
 
   function cacheDomElements() {
     const ids = [
-      // Top Bar
+      // Top Bar & 3-Dashboard Navigation
       "header-active-pill",
       "header-active-name",
+      "header-active-gender",
       "header-active-combo",
       "btn-preview-day-night",
       "preview-daynight-icon",
@@ -91,6 +105,14 @@
       "btn-export-sanctuary",
       "btn-open-account-modal",
       "btn-logout",
+      "main-nav-bar",
+      "nav-btn-sanctuary",
+      "nav-btn-world",
+      "nav-btn-profile",
+      "nav-avatar-thumb",
+      "dashboard-sanctuary",
+      "dashboard-world",
+      "dashboard-profile",
       // Auth & PDPA Consent
       "auth-view",
       "auth-tab-login",
@@ -119,11 +141,12 @@
       "sanctuary-empty",
       "sanctuary-empty-text",
       "btn-empty-adopt",
-      // Active Companion Habitat & HUD
+      // Active Companion Habitat, Aging, Gender & 8 Traits
       "no-pet-stage",
       "btn-stage-adopt",
       "active-pet-content",
       "pet-species-tier-badge",
+      "pet-age-badge",
       "pet-combo-badge",
       "pet-code-badge",
       "pet-insight-odds",
@@ -131,9 +154,11 @@
       "pet-daynight-badge",
       "pet-low-bond-note",
       "pet-joy-burst",
+      "pet-gender-badge",
       "btn-toggle-favorite",
       "pet-svg-stage",
       "pet-appearance-summary",
+      "pet-age-preview-select",
       "rename-form",
       "pet-rename-input",
       "btn-rename-pet",
@@ -154,8 +179,12 @@
       "btn-customize-pet",
       "btn-release-pet",
       "pet-panel-error",
+      "pet-traits-panel",
+      "pet-primary-trait-badge",
+      "pet-traits-grid",
       // Talk to Your Lucky Pet
       "chat-pet-name",
+      "chat-pet-gender",
       "btn-clear-chat",
       "chat-error",
       "chat-messages",
@@ -184,8 +213,48 @@
       "btn-refresh-logs",
       "logs-error",
       "logs-list",
-      // 6-Step Studio Modal
+      // Fortune World Dashboard (Phase 4 Preview)
+      "world-net-status-banner",
+      "world-net-status-text",
+      "btn-world-goto-profile",
+      "world-map-pins",
+      "world-selected-region",
+      "world-region-name",
+      "world-region-hub",
+      // My Profile Dashboard (Avatar Builder + Fortune Networking Card + PDPA)
+      "profile-coins-summary",
+      "profile-avatar-preview",
+      "profile-display-name",
+      "avatar-gender-options",
+      "avatar-skin-options",
+      "avatar-hair-options",
+      "avatar-attire-options",
+      "avatar-accessory-options",
+      "profile-avatar-feedback",
+      "btn-save-avatar",
+      "net-show-toggle",
+      "networking-form",
+      "net-job-role",
+      "net-industry",
+      "net-area-city",
+      "net-goal",
+      "net-bio",
+      "net-bio-count",
+      "net-preview-card",
+      "net-preview-avatar",
+      "net-preview-name",
+      "net-preview-goal",
+      "net-preview-meta",
+      "net-preview-bio",
+      "profile-net-feedback",
+      "btn-save-networking",
+      "profile-consent-meta",
+      "btn-profile-view-legal",
+      "btn-profile-export",
+      "btn-profile-open-delete",
+      // Wishing Bowl Adoption & Studio Modal
       "studio-modal",
+      "studio-mode-badge",
       "studio-modal-title",
       "studio-modal-subtitle",
       "btn-close-studio",
@@ -208,13 +277,32 @@
       "studio-secondary-options",
       "studio-tertiary-options",
       "studio-collar-options",
+      "studio-gender-options",
+      "studio-trait-options",
       "studio-suggested-names",
       "studio-pet-name",
       "studio-active-wrap",
       "studio-set-active",
+      "wishing-bowl-offering-section",
+      "studio-coins-balance",
+      "wishing-offering-chips",
+      "studio-coin-slider",
+      "studio-coin-offering",
+      "studio-wish-resonance",
       "studio-error",
       "btn-cancel-studio",
       "btn-submit-studio",
+      // Wishing Bowl Reveal Modal
+      "wish-reveal-modal",
+      "wish-reveal-title",
+      "btn-close-wish-reveal",
+      "wish-reveal-svg",
+      "wish-reveal-name",
+      "wish-reveal-gender",
+      "wish-reveal-tally",
+      "wish-reveal-coins",
+      "wish-reveal-list",
+      "btn-ok-wish-reveal",
       // Golden Level-Up Modal
       "levelup-modal",
       "levelup-modal-title",
@@ -889,12 +977,9 @@
   }
 
   async function ensureCatalogLoaded() {
-    const result = await window.TamaCatalog.loadCatalog(API_BASE);
-    if (!result.ok) {
-      showToast(result.error || "Could not load companion catalog from server.", "error");
-    }
+    await window.TamaCatalog.loadCatalog(API_BASE);
     populateSuggestedNamesDropdown();
-    return result;
+    return window.TamaCatalog.getCatalog();
   }
 
   function populateSuggestedNamesDropdown() {
@@ -958,8 +1043,242 @@
       const consentDate = prof.consent_accepted_at
         ? formatTimestamp(prof.consent_accepted_at)
         : "Provisioned from v2.1";
-      el["account-consent-status"].textContent =
-        `Consent version: ${prof.consent_version || CONSENT_VERSION} · Recorded: ${consentDate}`;
+      const consentStr = `Consent version: ${prof.consent_version || CONSENT_VERSION} · Recorded: ${consentDate}`;
+      el["account-consent-status"].textContent = consentStr;
+      el["profile-consent-meta"].textContent = consentStr;
+
+      if (prof.avatar_config && typeof prof.avatar_config === "object") {
+        state.avatarDraft = { ...state.avatarDraft, ...prof.avatar_config };
+      }
+      el["profile-coins-summary"].textContent = `🪙 ${coins.toLocaleString()} Coins`;
+      el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 24);
+      syncProfileDashboardFromState();
+      renderWorldNetworkingStatus();
+    }
+  }
+
+  // ==========================================================================
+  // Multi-Page Navigation (Pets Sanctuary | Fortune World | My Profile)
+  // ==========================================================================
+  function setActiveDashboard(pageName) {
+    const target = ["sanctuary", "world", "profile"].includes(pageName) ? pageName : "sanctuary";
+    state.activeDashboard = target;
+
+    const map = [
+      ["sanctuary", el["nav-btn-sanctuary"], el["dashboard-sanctuary"]],
+      ["world", el["nav-btn-world"], el["dashboard-world"]],
+      ["profile", el["nav-btn-profile"], el["dashboard-profile"]],
+    ];
+
+    map.forEach(([key, navBtn, pane]) => {
+      const active = key === target;
+      navBtn.classList.toggle("active", active);
+      if (active) {
+        navBtn.setAttribute("aria-current", "page");
+      } else {
+        navBtn.removeAttribute("aria-current");
+      }
+      pane.classList.toggle("hidden", !active);
+    });
+
+    if (target === "world") {
+      renderFortuneWorldMap();
+      renderWorldNetworkingStatus();
+    } else if (target === "profile") {
+      syncProfileDashboardFromState();
+    }
+  }
+
+  // ==========================================================================
+  // Dashboard 2: Fortune World 13-Region Preview Map (Phase 4 Live)
+  // ==========================================================================
+  function renderFortuneWorldMap() {
+    const container = el["world-map-pins"];
+    if (!container) return;
+    container.textContent = "";
+
+    const countries = window.TamaCatalog.getFortuneWorldCountries();
+    let selectedObj =
+      countries.find((c) => c.code === state.selectedWorldCountry) || countries[0];
+
+    countries.forEach((country) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "world-map-pin";
+      if (country.code === selectedObj.code) btn.classList.add("selected");
+      btn.style.left = `${country.x}%`;
+      btn.style.top = `${country.y}%`;
+      btn.textContent = `${country.flag} ${country.name}`;
+      btn.addEventListener("click", () => {
+        state.selectedWorldCountry = country.code;
+        renderFortuneWorldMap();
+      });
+      container.appendChild(btn);
+    });
+
+    if (selectedObj) {
+      el["world-region-name"].textContent = `${selectedObj.flag} ${selectedObj.name}`;
+      el["world-region-hub"].textContent = selectedObj.hub;
+    }
+  }
+
+  function renderWorldNetworkingStatus() {
+    const net = (state.profile && state.profile.networking_profile) || {};
+    const isShown = Boolean(net.show_on_fortune_world);
+    el["world-net-status-text"].textContent = isShown
+      ? "Networking Card: Visible on Fortune World (Opted In)"
+      : "Networking Card: Private (Opt-In Off)";
+  }
+
+  // ==========================================================================
+  // Dashboard 3: My Profile — Custom SVG Avatar & Fortune Networking Card
+  // ==========================================================================
+  function renderAvatarChipRow(container, options, selectedKey, onSelect) {
+    container.textContent = "";
+    options.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "avatar-chip";
+      if (opt.key === selectedKey) btn.classList.add("selected");
+      if (opt.hex) {
+        const dot = document.createElement("span");
+        dot.className = "swatch-dot";
+        dot.style.backgroundColor = opt.hex;
+        btn.appendChild(dot);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = opt.label;
+      btn.appendChild(txt);
+      btn.addEventListener("click", () => onSelect(opt.key));
+      container.appendChild(btn);
+    });
+  }
+
+  function renderAvatarBuilderControls() {
+    const opts = window.TamaCatalog.getAvatarOptions();
+    renderAvatarChipRow(el["avatar-gender-options"], opts.gender, state.avatarDraft.gender, (k) => {
+      state.avatarDraft.gender = k;
+      renderAvatarBuilderControls();
+      renderAvatarPreviews();
+    });
+    renderAvatarChipRow(el["avatar-skin-options"], opts.skin_tone, state.avatarDraft.skin_tone, (k) => {
+      state.avatarDraft.skin_tone = k;
+      renderAvatarBuilderControls();
+      renderAvatarPreviews();
+    });
+    renderAvatarChipRow(el["avatar-hair-options"], opts.hairstyle, state.avatarDraft.hairstyle, (k) => {
+      state.avatarDraft.hairstyle = k;
+      renderAvatarBuilderControls();
+      renderAvatarPreviews();
+    });
+    renderAvatarChipRow(el["avatar-attire-options"], opts.attire, state.avatarDraft.attire, (k) => {
+      state.avatarDraft.attire = k;
+      renderAvatarBuilderControls();
+      renderAvatarPreviews();
+    });
+    renderAvatarChipRow(el["avatar-accessory-options"], opts.accessory, state.avatarDraft.accessory, (k) => {
+      state.avatarDraft.accessory = k;
+      renderAvatarBuilderControls();
+      renderAvatarPreviews();
+    });
+  }
+
+  function renderAvatarPreviews() {
+    el["profile-avatar-preview"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 136);
+    el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 24);
+    el["net-preview-avatar"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 62);
+  }
+
+  function updateNetworkingCardPreview() {
+    const name = el["profile-display-name"].value.trim() || "Sanctuary Keeper";
+    const role = el["net-job-role"].value.trim();
+    const industry = el["net-industry"].value.trim();
+    const city = el["net-area-city"].value.trim();
+    const goal = el["net-goal"].value || "Good Vibes Only";
+    const bio = el["net-bio"].value.trim();
+
+    el["net-bio-count"].textContent = `${bio.length} / 240`;
+    el["net-preview-name"].textContent = name;
+    el["net-preview-goal"].textContent = goal;
+
+    const parts = [role, industry, city].filter(Boolean);
+    el["net-preview-meta"].textContent = parts.length
+      ? parts.join(" · ")
+      : "Optional details stay blank until you add them";
+    el["net-preview-bio"].textContent =
+      bio || (el["net-show-toggle"].checked ? "Opted in for Fortune World!" : "Card is currently private (opt-in off).");
+  }
+
+  function syncProfileDashboardFromState() {
+    const prof = state.profile || {};
+    const net = prof.networking_profile || {};
+    el["profile-display-name"].value = prof.display_name || "";
+    el["net-show-toggle"].checked = Boolean(net.show_on_fortune_world);
+    el["net-job-role"].value = net.job_role || "";
+    el["net-industry"].value = net.industry || "";
+    el["net-area-city"].value = net.area_city || "";
+    el["net-goal"].value = net.networking_goal || "Good Vibes Only";
+    el["net-bio"].value = net.bio || "";
+    renderAvatarBuilderControls();
+    renderAvatarPreviews();
+    updateNetworkingCardPreview();
+  }
+
+  async function handleSaveAvatarProfile() {
+    hideInlineAlert(el["profile-avatar-feedback"]);
+    el["btn-save-avatar"].disabled = true;
+    try {
+      const data = await apiFetch("/profile", {
+        method: "PATCH",
+        body: {
+          display_name: el["profile-display-name"].value.trim(),
+          avatar_config: state.avatarDraft,
+        },
+      });
+      state.profile = data.profile || state.profile;
+      renderProfileBar();
+      showInlineAlert(el["profile-avatar-feedback"], "Avatar and display name saved!", "success");
+      showToast("Saved your custom sanctuary avatar!", "success");
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["profile-avatar-feedback"], err.message || "Could not save avatar.");
+      }
+    } finally {
+      el["btn-save-avatar"].disabled = false;
+    }
+  }
+
+  async function handleSaveNetworkingProfile(event) {
+    event.preventDefault();
+    hideInlineAlert(el["profile-net-feedback"]);
+    el["btn-save-networking"].disabled = true;
+    try {
+      const data = await apiFetch("/profile", {
+        method: "PATCH",
+        body: {
+          networking_profile: {
+            show_on_fortune_world: Boolean(el["net-show-toggle"].checked),
+            job_role: el["net-job-role"].value.trim(),
+            industry: el["net-industry"].value.trim(),
+            area_city: el["net-area-city"].value.trim(),
+            networking_goal: el["net-goal"].value,
+            bio: el["net-bio"].value.trim(),
+          },
+        },
+      });
+      state.profile = data.profile || state.profile;
+      renderProfileBar();
+      const statusMsg = el["net-show-toggle"].checked
+        ? "Networking Card saved (Opt-In ON for Fortune World)."
+        : "Networking Card saved (Private / Opt-In OFF).";
+      showInlineAlert(el["profile-net-feedback"], statusMsg, "success");
+      showToast(statusMsg, "success");
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["profile-net-feedback"], err.message || "Could not save networking card.");
+      }
+    } finally {
+      el["btn-save-networking"].disabled = false;
     }
   }
 
@@ -1042,7 +1361,9 @@
     el["app-view"].classList.add("hidden");
     el["header-auth-actions"].classList.add("hidden");
     el["header-active-pill"].classList.add("hidden");
+    el["main-nav-bar"].classList.add("hidden");
     closeStudioModal();
+    closeWishRevealModal();
     closeReleaseModal();
     closeAccountModal();
     closeLevelupModal();
@@ -1052,6 +1373,8 @@
     el["auth-view"].classList.add("hidden");
     el["app-view"].classList.remove("hidden");
     el["header-auth-actions"].classList.remove("hidden");
+    el["main-nav-bar"].classList.remove("hidden");
+    setActiveDashboard(state.activeDashboard || "sanctuary");
   }
 
   function setAuthMode(mode) {
@@ -1181,10 +1504,27 @@
     }
   }
 
+  function getGenderMeta(pet) {
+    const isMale = pet && String(pet.gender || "female").toLowerCase() === "male";
+    return {
+      key: isMale ? "male" : "female",
+      symbol: isMale ? "♂" : "♀",
+      cls: isMale ? "gender-male" : "gender-female",
+      label: isMale ? "Male" : "Female",
+    };
+  }
+
+  function getPetAgeInfo(pet) {
+    if (pet && pet.age_info && pet.age_info.stage_key) {
+      return pet.age_info;
+    }
+    return window.TamaCatalog.computePetAgeInfo(
+      (pet && (pet.adopted_at || pet.created_at)) || null
+    );
+  }
+
   function updateCollectionBadge() {
-    const total = window.TamaCatalog.TOTAL_COMBINATIONS;
-    el["collection-progress-badge"].textContent =
-      `${state.collectedCount.toLocaleString()} / ${total.toLocaleString()} Collected`;
+    el["collection-progress-badge"].textContent = `${state.collectedCount.toLocaleString()} Adopted`;
   }
 
   async function loadSanctuaryPets(options = {}) {
@@ -1269,6 +1609,9 @@
         ring.appendChild(pin);
       }
 
+      const gMeta = getGenderMeta(pet);
+      const ageInfo = getPetAgeInfo(pet);
+
       const svgWrap = document.createElement("div");
       svgWrap.className = "companion-portrait-svg";
       svgWrap.innerHTML = window.renderPetSVG(
@@ -1277,7 +1620,8 @@
         pet.trait_secondary,
         pet.trait_tertiary,
         pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
-        62
+        62,
+        { gender: gMeta.key, stage: ageInfo.stage_key }
       );
       ring.appendChild(svgWrap);
 
@@ -1294,16 +1638,27 @@
         ring.appendChild(fav);
       }
 
+      const nameRow = document.createElement("span");
+      nameRow.className = "companion-slot-name-row";
+
       const nameEl = document.createElement("span");
       nameEl.className = "companion-slot-name";
       nameEl.textContent = pet.name;
 
+      const genderEl = document.createElement("span");
+      genderEl.className = `companion-slot-gender ${gMeta.cls}`;
+      genderEl.textContent = gMeta.symbol;
+      genderEl.title = gMeta.label;
+
+      nameRow.appendChild(nameEl);
+      nameRow.appendChild(genderEl);
+
       const numEl = document.createElement("span");
       numEl.className = "companion-slot-num";
-      numEl.textContent = window.TamaCatalog.formatComboId(pet.combo_id);
+      numEl.textContent = ageInfo.stage_label;
 
       slot.appendChild(ring);
-      slot.appendChild(nameEl);
+      slot.appendChild(nameRow);
       slot.appendChild(numEl);
 
       slot.addEventListener("click", () => {
@@ -1316,19 +1671,19 @@
     const addSlot = document.createElement("button");
     addSlot.type = "button";
     addSlot.className = "companion-slot companion-slot-add";
-    addSlot.title = "Adopt a new lucky companion";
+    addSlot.title = "Open Wishing Bowl Adoption";
 
     const addRing = document.createElement("div");
     addRing.className = "companion-portrait-ring";
-    addRing.textContent = "+";
+    addRing.textContent = "🪙";
 
     const addLabel = document.createElement("span");
     addLabel.className = "companion-slot-name";
-    addLabel.textContent = "Adopt";
+    addLabel.textContent = "Wish";
 
     const addSub = document.createElement("span");
     addSub.className = "companion-slot-num";
-    addSub.textContent = "3,600 LOOKS";
+    addSub.textContent = "12 SPECIES";
 
     addSlot.appendChild(addRing);
     addSlot.appendChild(addLabel);
@@ -1340,6 +1695,8 @@
   async function selectPet(petId, options = {}) {
     const { persistActive = true } = options;
     state.activePetId = petId;
+    state.agePreviewStage = "";
+    if (el["pet-age-preview-select"]) el["pet-age-preview-select"].value = "";
     state.editingFactId = null;
     disarmClearChat();
     hideInlineAlert(el["pet-panel-error"]);
@@ -1393,9 +1750,11 @@
   function renderActivePetEmpty() {
     el["no-pet-stage"].classList.remove("hidden");
     el["active-pet-content"].classList.add("hidden");
+    el["pet-traits-panel"].classList.add("hidden");
     el["header-active-pill"].classList.add("hidden");
 
     el["chat-pet-name"].textContent = "Select a Companion";
+    el["chat-pet-gender"].classList.add("hidden");
     el["chat-input"].disabled = true;
     el["btn-chat-send"].disabled = true;
     el["btn-clear-chat"].disabled = true;
@@ -1404,13 +1763,90 @@
     const emptyChat = document.createElement("div");
     emptyChat.className = "dialogue-empty";
     emptyChat.textContent =
-      "Adopt a lucky companion from the Studio to welcome them to Lucky Tails Sanctuary!";
+      "Adopt a lucky companion from the Wishing Bowl to welcome them to Lucky Tails Sanctuary!";
     el["chat-messages"].appendChild(emptyChat);
 
     state.facts = [];
     state.logs = [];
     renderFactsList();
     renderCareLogs();
+  }
+
+  function renderPetTraitsPanel(pet) {
+    if (!pet) {
+      el["pet-traits-panel"].classList.add("hidden");
+      return;
+    }
+    el["pet-traits-panel"].classList.remove("hidden");
+    const primaryName = pet.primary_trait || "Prosperous";
+    el["pet-primary-trait-badge"].textContent = `★ Primary: ${primaryName}`;
+
+    const grid = el["pet-traits-grid"];
+    grid.textContent = "";
+
+    const traitList =
+      Array.isArray(pet.trait_progress) && pet.trait_progress.length
+        ? pet.trait_progress
+        : window.TamaCatalog.getLuckyTraitsList().map((meta) => ({
+            name: meta.key,
+            label: meta.label,
+            icon: meta.icon,
+            color: meta.color,
+            level: Number((pet.traits_json && pet.traits_json[meta.key]) || 1),
+            max_level: window.TamaCatalog.MAX_TRAIT_LEVEL,
+            xp: Number((pet.trait_xp_json && pet.trait_xp_json[meta.key]) || 0),
+            xp_per_level: window.TamaCatalog.TRAIT_XP_PER_LEVEL,
+            is_primary: meta.key === primaryName,
+          }));
+
+    traitList.forEach((tr) => {
+      const card = document.createElement("div");
+      card.className = "trait-card";
+      if (tr.is_primary) card.classList.add("trait-card-primary");
+
+      const top = document.createElement("div");
+      top.className = "trait-card-top";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "trait-name";
+      nameEl.textContent = `${tr.icon || "✨"} ${tr.label || tr.name}${tr.is_primary ? " ★" : ""}`;
+
+      const lvEl = document.createElement("span");
+      lvEl.className = "trait-level-tag";
+      lvEl.textContent = `LV.${tr.level}/${tr.max_level || 30}`;
+
+      top.appendChild(nameEl);
+      top.appendChild(lvEl);
+
+      const track = document.createElement("div");
+      track.className = "trait-bar-track";
+      const fill = document.createElement("div");
+      fill.className = "trait-bar-fill";
+      const pct =
+        tr.level >= (tr.max_level || 30)
+          ? 100
+          : Math.min(100, Math.round((Number(tr.xp || 0) / Number(tr.xp_per_level || 30)) * 100));
+      fill.style.width = `${pct}%`;
+      fill.style.backgroundColor = tr.color || "#f59e0b";
+      track.appendChild(fill);
+
+      const foot = document.createElement("div");
+      foot.className = "trait-card-foot";
+      const xpTxt = document.createElement("span");
+      xpTxt.textContent =
+        tr.level >= (tr.max_level || 30)
+          ? "MAX"
+          : `${tr.xp || 0} / ${tr.xp_per_level || 30} XP`;
+      const tagTxt = document.createElement("span");
+      tagTxt.textContent = tr.is_primary ? "Primary (+Bonus)" : "Lucky Trait";
+      foot.appendChild(xpTxt);
+      foot.appendChild(tagTxt);
+
+      card.appendChild(top);
+      card.appendChild(track);
+      card.appendChild(foot);
+      grid.appendChild(card);
+    });
   }
 
   function renderCareButtonLabels() {
@@ -1451,15 +1887,28 @@
     const level = getPetLevel(pet);
     const affinity = Math.max(0, Math.min(100, Number(pet.affinity ?? 50)));
     const collar = pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR;
+    const gMeta = getGenderMeta(pet);
+    const ageInfo = getPetAgeInfo(pet);
+    const effectiveStage = state.agePreviewStage || ageInfo.stage_key;
 
     el["header-active-pill"].classList.remove("hidden");
     el["header-active-name"].textContent = pet.name;
+    el["header-active-gender"].textContent = gMeta.symbol;
+    el["header-active-gender"].className = `gender-sym ${gMeta.cls}`;
     el["header-active-combo"].textContent = `${window.TamaCatalog.formatComboId(pet.combo_id)} · LV.${level}`;
+
+    el["pet-gender-badge"].textContent = gMeta.symbol;
+    el["pet-gender-badge"].className = `gender-pill ${gMeta.cls}`;
+    el["pet-gender-badge"].title = `${gMeta.label} companion`;
 
     const spInfo = window.TamaCatalog.getSpeciesInfo(pet.species);
     const spLabel = (pet.labels && pet.labels.species) || (spInfo && spInfo.name) || pet.species;
     el["pet-species-tier-badge"].textContent = spLabel;
     el["pet-species-tier-badge"].className = "pixel-badge badge-emerald";
+
+    el["pet-age-badge"].textContent = state.agePreviewStage
+      ? `${ageInfo.display_label} (Preview: ${state.agePreviewStage.toUpperCase()})`
+      : ageInfo.display_label;
 
     el["pet-combo-badge"].textContent =
       `${window.TamaCatalog.formatComboId(pet.combo_id)} / ${window.TamaCatalog.TOTAL_COMBINATIONS.toLocaleString()}`;
@@ -1475,7 +1924,8 @@
       pet.trait_secondary,
       pet.trait_tertiary,
       collar,
-      235
+      235,
+      { gender: gMeta.key, stage: effectiveStage }
     );
 
     const summary =
@@ -1485,7 +1935,7 @@
 
     el["pet-rename-input"].value = pet.name;
 
-    // Level (LV. X / 88), Odds & GMT+8 Day/Night Affinity
+    // Level (LV. X / 88), Odds & GMT+8 Balanced/Day/Night Affinity
     const computedOdds = window.TamaCatalog.computeInsightOdds(level, affinity, pet.species);
     const oddsLabel = pet.insight_chance_label || computedOdds.label;
     const lowBond =
@@ -1504,7 +1954,9 @@
 
     const dnBadge = el["pet-daynight-badge"];
     dnBadge.classList.toggle("bonus-active", Boolean(dayNightBonus));
-    if (speciesPeriod === "night") {
+    if (speciesPeriod === "balanced") {
+      dnBadge.textContent = "☯ Balanced (+12.5% All-Day)";
+    } else if (speciesPeriod === "night") {
       dnBadge.textContent = dayNightBonus
         ? "🌙 Night Bonus (+25% Active!)"
         : "🌙 Night Pet (19:00–06:29)";
@@ -1535,8 +1987,11 @@
       `${fCount} ${fCount === 1 ? "memory" : "memories"} · ${mCount} ${mCount === 1 ? "chat" : "chats"}`;
 
     renderCareButtonLabels();
+    renderPetTraitsPanel(pet);
 
     el["chat-pet-name"].textContent = `${pet.name} (${spLabel})`;
+    el["chat-pet-gender"].textContent = gMeta.symbol;
+    el["chat-pet-gender"].className = `gender-sym ${gMeta.cls}`;
     el["chat-typing-text"].textContent = `${pet.name} is listening closely…`;
     el["chat-input"].disabled = state.isSendingChat;
     el["btn-chat-send"].disabled = state.isSendingChat;
@@ -1560,14 +2015,17 @@
 
   function openLevelupModal(pet, goldenInsight) {
     if (!pet || !goldenInsight) return;
-    el["levelup-modal-title"].textContent = `${pet.name} Reached LV. ${getPetLevel(pet)}!`;
+    const gMeta = getGenderMeta(pet);
+    const ageInfo = getPetAgeInfo(pet);
+    el["levelup-modal-title"].textContent = `${pet.name} ${gMeta.symbol} Reached LV. ${getPetLevel(pet)}!`;
     el["levelup-pet-preview"].innerHTML = window.renderPetSVG(
       pet.species,
       pet.trait_primary,
       pet.trait_secondary,
       pet.trait_tertiary,
       pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
-      116
+      116,
+      { gender: gMeta.key, stage: ageInfo.stage_key }
     );
     el["levelup-insight-text"].textContent = goldenInsight;
     el["levelup-modal"].classList.remove("hidden");
@@ -1714,16 +2172,19 @@
   function openReleaseModal() {
     if (!state.activePet) return;
     hideInlineAlert(el["release-error"]);
+    const gMeta = getGenderMeta(state.activePet);
+    const ageInfo = getPetAgeInfo(state.activePet);
     el["release-pet-preview"].innerHTML = window.renderPetSVG(
       state.activePet.species,
       state.activePet.trait_primary,
       state.activePet.trait_secondary,
       state.activePet.trait_tertiary,
       state.activePet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
-      116
+      116,
+      { gender: gMeta.key, stage: ageInfo.stage_key }
     );
     el["release-pet-message"].textContent =
-      `Release "${state.activePet.name}" (${window.TamaCatalog.formatComboId(state.activePet.combo_id)} · ${state.activePet.appearance_code})?`;
+      `Release "${state.activePet.name}" ${gMeta.symbol} (${window.TamaCatalog.formatComboId(state.activePet.combo_id)} · ${state.activePet.appearance_code})?`;
     el["confirm-release-modal"].classList.remove("hidden");
   }
 
@@ -2319,8 +2780,38 @@
   }
 
   // ==========================================================================
-  // 6-Step Adoption & Appearance Studio Modal
+  // Wishing Bowl ("Wish to Have") Adoption & Customize Studio Modal
   // ==========================================================================
+  function getWishResonanceLabel(coins) {
+    if (coins >= 120) return "🌟 Radiant Resonance (Very Strong Wishes)";
+    if (coins >= 80) return "✨ Bright Fortune (Strong Wishes)";
+    if (coins >= 50) return "💛 Warm Blessing (Boosted Wishes)";
+    return "🪙 Gentle Wish (Minimum Offering)";
+  }
+
+  function syncWishingBowlOfferingUI() {
+    const minCoins = window.TamaCatalog.MIN_WISHING_BOWL_COINS;
+    const avail = state.profile ? Number(state.profile.lucky_coins ?? 88) : 88;
+    const offering = Math.max(minCoins, Number(state.studio.coin_offering || minCoins));
+    state.studio.coin_offering = offering;
+
+    el["studio-coins-balance"].textContent = `🪙 ${avail.toLocaleString()} Available`;
+    el["studio-coin-offering"].value = String(offering);
+    const sliderMax = Math.max(200, avail, offering);
+    el["studio-coin-slider"].max = String(sliderMax);
+    el["studio-coin-slider"].value = String(Math.min(sliderMax, offering));
+    el["studio-wish-resonance"].textContent = getWishResonanceLabel(offering);
+
+    el["wishing-offering-chips"].querySelectorAll(".offering-chip").forEach((chip) => {
+      const val = Number(chip.getAttribute("data-coins"));
+      chip.classList.toggle("active", val === offering);
+    });
+
+    if (state.studio.mode === "adopt") {
+      el["btn-submit-studio"].textContent = `🪙 Toss ${offering} Coins & Adopt ★`;
+    }
+  }
+
   function openStudioModal(mode = "adopt") {
     hideInlineAlert(el["studio-error"]);
     populateSuggestedNamesDropdown();
@@ -2342,37 +2833,42 @@
       state.studio.trait_secondary = chosen.trait_secondary;
       state.studio.trait_tertiary = chosen.trait_tertiary;
       state.studio.collar_color = chosen.collar_color;
+      state.studio.gender = getGenderMeta(state.activePet).key;
+      state.studio.primary_trait = state.activePet.primary_trait || "Prosperous";
 
+      el["studio-mode-badge"].textContent = "✨ CUSTOMIZE SANCTUARY COMPANION";
       el["studio-modal-title"].textContent = `Customize ${state.activePet.name}`;
       el["studio-modal-subtitle"].textContent =
-        "Update species, coat, markings, charm, collar color, or name across 3,600 looks.";
+        "Update species, coat, markings, charm, collar, gender, or primary trait directly.";
       el["studio-pet-name"].value = state.activePet.name;
       el["studio-suggested-names"].value = "";
       el["studio-active-wrap"].classList.add("hidden");
+      el["wishing-bowl-offering-section"].classList.add("hidden");
       el["btn-submit-studio"].textContent = "Save New Look ★";
     } else {
       state.studio.mode = "adopt";
       state.studio.editingPetId = null;
 
-      const ownedIds = new Set(state.allOwnedCombos.keys());
-      const starter = ownedIds.has(1)
-        ? window.TamaCatalog.randomAppearance({ excludeComboIds: ownedIds })
-        : window.TamaCatalog.resolveByComboId(1);
-
+      const starter = window.TamaCatalog.resolveByComboId(1);
       state.studio.species = starter.species;
       state.studio.trait_primary = starter.trait_primary;
       state.studio.trait_secondary = starter.trait_secondary;
       state.studio.trait_tertiary = starter.trait_tertiary;
       state.studio.collar_color = starter.collar_color;
+      state.studio.gender = "female";
+      state.studio.primary_trait = "Prosperous";
+      state.studio.coin_offering = window.TamaCatalog.MIN_WISHING_BOWL_COINS;
 
-      el["studio-modal-title"].textContent = "Adopt a Lucky Companion";
+      el["studio-mode-badge"].textContent = "🪙 WISHING BOWL · SPECIES 100% GUARANTEED";
+      el["studio-modal-title"].textContent = "Wishing Bowl Adoption";
       el["studio-modal-subtitle"].textContent =
-        "Personalize your companion in 6 simple steps across 8 realistic lucky animals.";
+        "Only your chosen Species is 100% guaranteed. Coat, Pattern, Accessory, Collar, Gender & Primary Trait are Your Sanctuary Wish — offer more Lucky Coins to boost wish fulfillment!";
       el["studio-pet-name"].value = "";
       el["studio-suggested-names"].value = "";
       el["studio-set-active"].checked = true;
       el["studio-active-wrap"].classList.remove("hidden");
-      el["btn-submit-studio"].textContent = "Adopt into Sanctuary ★";
+      el["wishing-bowl-offering-section"].classList.remove("hidden");
+      syncWishingBowlOfferingUI();
     }
 
     renderStudioSpeciesGrid();
@@ -2384,6 +2880,61 @@
   function closeStudioModal() {
     el["studio-modal"].classList.add("hidden");
     hideInlineAlert(el["studio-error"]);
+  }
+
+  function openWishRevealModal(pet, wishingResult) {
+    if (!pet || !wishingResult) return;
+    const gMeta = getGenderMeta(pet);
+    el["wish-reveal-title"].textContent = `Welcomed ${pet.name}!`;
+    el["wish-reveal-svg"].innerHTML = window.renderPetSVG(
+      pet.species,
+      pet.trait_primary,
+      pet.trait_secondary,
+      pet.trait_tertiary,
+      pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
+      148,
+      { gender: gMeta.key, stage: "infant" }
+    );
+    el["wish-reveal-name"].textContent = pet.name;
+    el["wish-reveal-gender"].textContent = gMeta.symbol;
+    el["wish-reveal-gender"].className = `gender-pill ${gMeta.cls}`;
+    el["wish-reveal-tally"].textContent =
+      `✨ ${wishingResult.wishes_granted_count} of ${wishingResult.total_wishes} Sanctuary Wishes Came True!`;
+    el["wish-reveal-coins"].textContent =
+      `Offered ${wishingResult.coin_offering} Lucky Coins · ${wishingResult.remaining_coins} Coins remaining`;
+
+    const list = el["wish-reveal-list"];
+    list.textContent = "";
+    (wishingResult.outcomes || []).forEach((item, idx) => {
+      const chip = document.createElement("div");
+      chip.className = `wish-outcome-chip ${item.fulfilled ? "wish-fulfilled" : "wish-surprise"}`;
+      chip.style.animationDelay = `${idx * 75}ms`;
+
+      const head = document.createElement("div");
+      head.className = "wish-outcome-head";
+      const fieldSpan = document.createElement("span");
+      fieldSpan.textContent = item.label;
+      const statusSpan = document.createElement("span");
+      statusSpan.textContent = item.fulfilled ? "✨ Wish Granted!" : "🌿 Surprise Twist";
+      head.appendChild(fieldSpan);
+      head.appendChild(statusSpan);
+
+      const detail = document.createElement("div");
+      detail.className = "wish-outcome-detail";
+      detail.textContent = item.fulfilled
+        ? `Arrived: ${item.rolled_label}`
+        : `Wished ${item.wished_label} → Arrived ${item.rolled_label}`;
+
+      chip.appendChild(head);
+      chip.appendChild(detail);
+      list.appendChild(chip);
+    });
+
+    el["wish-reveal-modal"].classList.remove("hidden");
+  }
+
+  function closeWishRevealModal() {
+    el["wish-reveal-modal"].classList.add("hidden");
   }
 
   function renderStudioSpeciesGrid() {
@@ -2404,7 +2955,8 @@
         state.studio.trait_secondary,
         state.studio.trait_tertiary,
         state.studio.collar_color,
-        54
+        54,
+        { gender: state.studio.gender, stage: "mature" }
       );
 
       const label = document.createElement("span");
@@ -2432,11 +2984,14 @@
   function updateStudioLoreCard(speciesId) {
     const sp = window.TamaCatalog.getSpeciesInfo(speciesId);
     if (!sp) return;
-    el["studio-lore-title"].textContent = sp.name || sp.label;
-    el["studio-lore-period"].textContent =
-      sp.active_period === "night"
-        ? "🌙 Night Affinity (+25% · 19:00–06:29)"
-        : "☀ Day Affinity (+25% · 06:30–18:59)";
+    el["studio-lore-title"].textContent = `${sp.name || sp.label}${sp.region ? ` · ${sp.region}` : ""}`;
+    if (sp.active_period === "balanced") {
+      el["studio-lore-period"].textContent = "☯ Balanced (+12.5% All-Day)";
+    } else if (sp.active_period === "night") {
+      el["studio-lore-period"].textContent = "🌙 Night Affinity (+25% · 19:00–06:29)";
+    } else {
+      el["studio-lore-period"].textContent = "☀ Day Affinity (+25% · 06:30–18:59)";
+    }
     el["studio-lore-origin"].textContent = sp.origin || "";
     el["studio-lore-story"].textContent = sp.lucky_story || "";
     el["studio-lore-modern"].textContent = sp.modern_meaning || "";
@@ -2451,14 +3006,16 @@
       btn.className = "swatch-btn";
       if (opt.key === selectedKey) btn.classList.add("selected");
 
-      const dot = document.createElement("span");
-      dot.className = "swatch-dot";
-      dot.style.backgroundColor = opt.hex || "#fbbf24";
+      if (opt.hex || opt.color) {
+        const dot = document.createElement("span");
+        dot.className = "swatch-dot";
+        dot.style.backgroundColor = opt.hex || opt.color;
+        btn.appendChild(dot);
+      }
 
       const text = document.createElement("span");
-      text.textContent = opt.label;
+      text.textContent = opt.icon ? `${opt.icon} ${opt.label}` : opt.label;
 
-      btn.appendChild(dot);
       btn.appendChild(text);
 
       btn.addEventListener("click", () => onSelect(opt.key));
@@ -2515,6 +3072,34 @@
         updateStudioLivePreview();
       }
     );
+
+    renderSwatchGroup(
+      el["studio-gender-options"],
+      [
+        { key: "female", label: "Female ♀ (Eyelashes)", color: "#EC4899" },
+        { key: "male", label: "Male ♂", color: "#2563EB" },
+      ],
+      state.studio.gender,
+      (key) => {
+        state.studio.gender = key;
+        hideInlineAlert(el["studio-error"]);
+        renderStudioSpeciesGrid();
+        renderStudioTraitPickers();
+        updateStudioLivePreview();
+      }
+    );
+
+    renderSwatchGroup(
+      el["studio-trait-options"],
+      window.TamaCatalog.getLuckyTraitsList(),
+      state.studio.primary_trait,
+      (key) => {
+        state.studio.primary_trait = key;
+        hideInlineAlert(el["studio-error"]);
+        renderStudioTraitPickers();
+        updateStudioLivePreview();
+      }
+    );
   }
 
   function updateStudioLivePreview() {
@@ -2533,7 +3118,8 @@
       resolved.trait_secondary,
       resolved.trait_tertiary,
       resolved.collar_color,
-      220
+      220,
+      { gender: state.studio.gender, stage: state.studio.mode === "adopt" ? "infant" : "mature" }
     );
 
     updateStudioLoreCard(resolved.species);
@@ -2541,36 +3127,26 @@
     el["studio-combo-id"].textContent =
       `${window.TamaCatalog.formatComboId(resolved.combo_id)} / ${window.TamaCatalog.TOTAL_COMBINATIONS.toLocaleString()}`;
     el["studio-appearance-code"].textContent = resolved.appearance_code;
-    el["studio-summary-text"].textContent = resolved.labels.summary;
+    const gSym = state.studio.gender === "male" ? "♂" : "♀";
+    el["studio-summary-text"].textContent =
+      `${resolved.labels.summary} · ${gSym} · Primary Wish: ${state.studio.primary_trait}`;
     el["studio-jump-id"].value = String(resolved.combo_id);
-
-    const existing = state.allOwnedCombos.get(resolved.combo_id);
-    const isDuplicate =
-      Boolean(existing) &&
-      !(state.studio.mode === "edit" && existing.id === state.studio.editingPetId);
-
-    if (isDuplicate) {
-      showInlineAlert(
-        el["studio-owned-warning"],
-        `You already adopted ${window.TamaCatalog.formatComboId(resolved.combo_id)} as "${existing.name}". Change a trait or click Lucky Roll!`,
-        "warn"
-      );
-    } else {
-      hideInlineAlert(el["studio-owned-warning"]);
-    }
+    hideInlineAlert(el["studio-owned-warning"]);
   }
 
   function handleStudioLuckyRoll() {
     hideInlineAlert(el["studio-error"]);
-    const excludeSet = new Set(state.allOwnedCombos.keys());
-    const rolled = window.TamaCatalog.randomAppearance({ excludeComboIds: excludeSet });
+    const rolled = window.TamaCatalog.randomAppearance();
     if (!rolled) return;
 
+    const traits = window.TamaCatalog.getLuckyTraitsList();
     state.studio.species = rolled.species;
     state.studio.trait_primary = rolled.trait_primary;
     state.studio.trait_secondary = rolled.trait_secondary;
     state.studio.trait_tertiary = rolled.trait_tertiary;
     state.studio.collar_color = rolled.collar_color;
+    state.studio.gender = Math.random() < 0.5 ? "female" : "male";
+    state.studio.primary_trait = traits[Math.floor(Math.random() * traits.length)].key;
 
     renderStudioSpeciesGrid();
     renderStudioTraitPickers();
@@ -2626,11 +3202,13 @@
             trait_secondary: state.studio.trait_secondary,
             trait_tertiary: state.studio.trait_tertiary,
             collar_color: state.studio.collar_color,
+            gender: state.studio.gender,
+            primary_trait: state.studio.primary_trait,
           },
         });
         closeStudioModal();
         showToast(
-          `Updated "${data.pet.name}" to ${window.TamaCatalog.formatComboId(data.pet.combo_id)} (${data.pet.appearance_code})!`,
+          `Updated "${data.pet.name}" (${data.pet.appearance_code})!`,
           "success"
         );
         await refreshOwnedComboIndex();
@@ -2638,6 +3216,19 @@
         await selectPet(data.pet.id, { persistActive: false });
         triggerPetJoyPop(["✨", "★", "♥"]);
       } else {
+        const offering = Math.max(
+          window.TamaCatalog.MIN_WISHING_BOWL_COINS,
+          Number(el["studio-coin-offering"].value || window.TamaCatalog.MIN_WISHING_BOWL_COINS)
+        );
+        const availCoins = state.profile ? Number(state.profile.lucky_coins ?? 0) : 0;
+        if (availCoins < offering) {
+          showInlineAlert(
+            el["studio-error"],
+            `Not enough Lucky Coins! You have ${availCoins} coins, but offered ${offering}. Claim your Daily Check-In or lower your offering (min 33).`
+          );
+          return;
+        }
+
         const setActive = Boolean(el["studio-set-active"].checked);
         const data = await apiFetch("/pets", {
           method: "POST",
@@ -2648,23 +3239,33 @@
             trait_secondary: state.studio.trait_secondary,
             trait_tertiary: state.studio.trait_tertiary,
             collar_color: state.studio.collar_color,
+            gender: state.studio.gender,
+            primary_trait: state.studio.primary_trait,
+            coin_offering: offering,
+            wishing_bowl: true,
             set_active: setActive,
           },
         });
+        if (data.profile) {
+          state.profile = data.profile;
+          renderProfileBar();
+        }
         closeStudioModal();
-        showToast(
-          `Welcomed "${data.pet.name}" (${window.TamaCatalog.formatComboId(data.pet.combo_id)} / 3,600)!`,
-          "success"
-        );
         await refreshOwnedComboIndex();
         state.activePetId = data.pet.id;
+        state.agePreviewStage = "";
+        el["pet-age-preview-select"].value = "";
+        setActiveDashboard("sanctuary");
         await loadSanctuaryPets({ autoSelectActive: false });
         await selectPet(data.pet.id, { persistActive: false });
-        triggerPetJoyPop(["★", "♥", "✨", "♪"]);
+        triggerPetJoyPop(["🪙", "★", "♥", "✨"]);
+        if (data.wishing_result) {
+          openWishRevealModal(data.pet, data.wishing_result);
+        }
       }
     } catch (err) {
       if (!err.handledAuth) {
-        showInlineAlert(el["studio-error"], err.message || "Could not save companion.");
+        showInlineAlert(el["studio-error"], err.message || "Could not complete adoption.");
       }
     } finally {
       el["btn-submit-studio"].disabled = false;
@@ -2726,7 +3327,7 @@
   // Event Binding & Boot
   // ==========================================================================
   function bindEvents() {
-    // Top bar
+    // Top bar & 3-Dashboard Navigation
     el["btn-preview-day-night"].addEventListener("click", toggleDayNightPreview);
     el["api-status-badge"].addEventListener("click", checkApiHealth);
     el["btn-daily-checkin"].addEventListener("click", handleDailyCheckin);
@@ -2734,6 +3335,58 @@
     el["btn-export-sanctuary"].addEventListener("click", handleExportSanctuary);
     el["btn-open-account-modal"].addEventListener("click", openAccountModal);
     el["btn-logout"].addEventListener("click", handleLogout);
+
+    el["nav-btn-sanctuary"].addEventListener("click", () => setActiveDashboard("sanctuary"));
+    el["nav-btn-world"].addEventListener("click", () => setActiveDashboard("world"));
+    el["nav-btn-profile"].addEventListener("click", () => setActiveDashboard("profile"));
+    el["btn-world-goto-profile"].addEventListener("click", () => setActiveDashboard("profile"));
+
+    // Preview Age Stage Dropdown (Visual Only)
+    el["pet-age-preview-select"].addEventListener("change", () => {
+      state.agePreviewStage = el["pet-age-preview-select"].value || "";
+      renderActivePetPanel();
+    });
+
+    // My Profile: Avatar Builder, Fortune Networking Card & PDPA Buttons
+    el["btn-save-avatar"].addEventListener("click", handleSaveAvatarProfile);
+    el["networking-form"].addEventListener("submit", handleSaveNetworkingProfile);
+    ["profile-display-name", "net-job-role", "net-industry", "net-area-city", "net-bio"].forEach((id) => {
+      el[id].addEventListener("input", updateNetworkingCardPreview);
+    });
+    el["net-goal"].addEventListener("change", updateNetworkingCardPreview);
+    el["net-show-toggle"].addEventListener("change", updateNetworkingCardPreview);
+    el["btn-profile-view-legal"].addEventListener("click", openLegalModal);
+    el["btn-profile-export"].addEventListener("click", handleExportSanctuary);
+    el["btn-profile-open-delete"].addEventListener("click", openAccountModal);
+
+    // Wishing Bowl Offering Controls
+    el["wishing-offering-chips"].addEventListener("click", (event) => {
+      const chip = event.target.closest("button[data-coins]");
+      if (!chip) return;
+      state.studio.coin_offering = Number(chip.getAttribute("data-coins")) || 33;
+      syncWishingBowlOfferingUI();
+    });
+    el["studio-coin-slider"].addEventListener("input", () => {
+      state.studio.coin_offering = Math.max(
+        window.TamaCatalog.MIN_WISHING_BOWL_COINS,
+        Number(el["studio-coin-slider"].value || 33)
+      );
+      syncWishingBowlOfferingUI();
+    });
+    el["studio-coin-offering"].addEventListener("input", () => {
+      const val = Number(el["studio-coin-offering"].value || 33);
+      if (Number.isFinite(val) && val >= window.TamaCatalog.MIN_WISHING_BOWL_COINS) {
+        state.studio.coin_offering = Math.trunc(val);
+        syncWishingBowlOfferingUI();
+      }
+    });
+
+    // Wishing Bowl Reveal Modal
+    el["btn-close-wish-reveal"].addEventListener("click", closeWishRevealModal);
+    el["btn-ok-wish-reveal"].addEventListener("click", closeWishRevealModal);
+    el["wish-reveal-modal"].addEventListener("click", (event) => {
+      if (event.target === el["wish-reveal-modal"]) closeWishRevealModal();
+    });
 
     // BGM Controls
     el["btn-bgm-toggle"].addEventListener("click", handleBgmMuteToggle);
@@ -2883,6 +3536,7 @@
       if (!el["legal-modal"].classList.contains("hidden")) closeLegalModal();
       else if (!el["recovery-modal"].classList.contains("hidden")) closeRecoveryModal();
       else if (!el["account-modal"].classList.contains("hidden")) closeAccountModal();
+      else if (!el["wish-reveal-modal"].classList.contains("hidden")) closeWishRevealModal();
       else if (!el["levelup-modal"].classList.contains("hidden")) closeLevelupModal();
       else if (!el["confirm-release-modal"].classList.contains("hidden")) closeReleaseModal();
       else if (!el["studio-modal"].classList.contains("hidden")) closeStudioModal();

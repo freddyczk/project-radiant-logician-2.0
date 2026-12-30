@@ -3,7 +3,9 @@
 -- =============================================================================
 -- Safe to re-run (idempotent) and isolated from v1 tables via the `v2_` prefix.
 -- All objects live in the `public` schema and reference `auth.users(id)`.
--- If upgrading an existing v2.1 database, run `backend/migrations/v2_2_phase1.sql`.
+-- If upgrading an existing v2.1 / v2.2 database, run:
+--   1) `backend/migrations/v2_2_phase1.sql`
+--   2) `backend/migrations/v2_2_phase2.sql`
 --
 -- Security / RLS Note:
 --   Row Level Security (RLS) is intentionally left disabled by default because
@@ -42,14 +44,18 @@ create table if not exists public.v2_profiles (
 );
 
 -- -----------------------------------------------------------------------------
--- 3. public.v2_pets — Realistic lucky pets (3,600 combos, Lv 1..88, cooldowns)
+-- 3. public.v2_pets — 12 SEA/East Asia lucky pets (5,400 combos, Lv 1..88, 8 traits)
 -- -----------------------------------------------------------------------------
 create table if not exists public.v2_pets (
     id bigint generated always as identity primary key,
     owner_id uuid not null references auth.users(id) on delete cascade,
     name text not null check (char_length(trim(name)) between 1 and 40),
     species text not null check (
-        species in ('cat', 'rabbit', 'shiba', 'dove', 'goldfish', 'tortoise', 'hamster', 'hedgehog')
+        species in (
+            'cat', 'oyen', 'scottish_fold', 'shiba', 'corgi', 'pomeranian',
+            'arowana', 'goldfish', 'sugar_glider', 'hedgehog', 'rabbit', 'tortoise',
+            'dove', 'hamster'
+        )
     ),
     tier text not null default 'standard' check (tier in ('standard')),
     trait_primary text not null,
@@ -58,7 +64,7 @@ create table if not exists public.v2_pets (
     collar_color text not null default 'crimson_red' check (
         collar_color in ('crimson_red', 'imperial_gold', 'jade_green', 'royal_navy', 'blossom_pink')
     ),
-    combo_id integer not null check (combo_id between 1 and 3600),
+    combo_id integer not null check (combo_id between 1 and 5400),
     appearance_code text not null,
     affinity integer not null default 50 check (affinity between 0 and 100),
     fortune_level integer not null default 1 check (fortune_level between 1 and 88),
@@ -67,6 +73,7 @@ create table if not exists public.v2_pets (
     gender text not null default 'female',
     primary_trait text not null default 'Prosperous',
     traits_json jsonb not null default '{"Prosperous":1,"Playful":1,"Loyal":1,"Gentle":1,"Curious":1,"Bold":1,"Wise":1,"Charming":1}'::jsonb,
+    trait_xp_json jsonb not null default '{"Prosperous":0,"Playful":0,"Loyal":0,"Gentle":0,"Curious":0,"Bold":0,"Wise":0,"Charming":0}'::jsonb,
     daily_feed_count integer not null default 0,
     last_feed_date date,
     play_burst_count integer not null default 0,
@@ -76,8 +83,7 @@ create table if not exists public.v2_pets (
     is_active boolean not null default false,
     is_favorite boolean not null default false,
     created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now(),
-    unique (owner_id, combo_id)
+    updated_at timestamptz not null default now()
 );
 
 -- -----------------------------------------------------------------------------

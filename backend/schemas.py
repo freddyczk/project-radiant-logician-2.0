@@ -1,4 +1,4 @@
-"""Pydantic v2 request validation models for Tama-Neko v2.2 (Lucky Tails Sanctuary)."""
+"""Pydantic v2 request validation models for Tama-Neko v2.2 Phase 2 (Lucky Tails Sanctuary)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,12 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from backend.catalog import DEFAULT_COLLAR_COLOR, MAX_PET_LEVEL
+from backend.catalog import (
+    DEFAULT_COLLAR_COLOR,
+    MAX_PET_LEVEL,
+    MIN_WISHING_BOWL_COINS,
+    normalize_trait_name,
+)
 
 FactCategory = Literal["Hobby", "Job", "Family", "Habit", "Goal", "Personal"]
 CareAction = Literal["feed", "pet", "play", "bless"]
@@ -80,8 +85,44 @@ class UpdatePasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=6, max_length=128)
 
 
+class AvatarConfigPayload(BaseModel):
+    """Custom kawaii SVG user avatar configuration."""
+
+    gender: Literal["female", "male"] = "female"
+    skin_tone: str = Field(default="warm_peach", min_length=1, max_length=32)
+    hairstyle: str = Field(default="classic_bob", min_length=1, max_length=32)
+    attire: str = Field(default="hoodie", min_length=1, max_length=32)
+    accessory: str = Field(default="none", min_length=1, max_length=32)
+
+
+class NetworkingProfilePayload(BaseModel):
+    """Optional opt-in real-life Fortune Networking Card settings."""
+
+    show_on_fortune_world: bool = False
+    job_role: str = Field(default="", max_length=80)
+    industry: str = Field(default="", max_length=80)
+    area_city: str = Field(default="", max_length=80)
+    networking_goal: str = Field(default="Good Vibes Only", max_length=40)
+    bio: str = Field(default="", max_length=240)
+
+
+class ProfileUpdateRequest(BaseModel):
+    """Partial update payload for My Profile (display name, custom avatar, networking card)."""
+
+    display_name: Optional[str] = Field(default=None, max_length=40)
+    avatar_config: Optional[AvatarConfigPayload] = None
+    networking_profile: Optional[NetworkingProfilePayload] = None
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return value.strip()[:40]
+
+
 class PetCreateRequest(BaseModel):
-    """Request payload to adopt a new realistic lucky pet from the 3,600-combo catalog."""
+    """Wishing Bowl adoption payload: Species guaranteed, 6 wish slots + coin offering (>=33)."""
 
     name: str = Field(..., min_length=1, max_length=40)
     species: str = Field(..., min_length=1, max_length=32)
@@ -91,6 +132,8 @@ class PetCreateRequest(BaseModel):
     collar_color: str = Field(default=DEFAULT_COLLAR_COLOR, min_length=1, max_length=32)
     gender: PetGender = "female"
     primary_trait: str = Field(default="Prosperous", min_length=1, max_length=32)
+    coin_offering: int = Field(default=MIN_WISHING_BOWL_COINS, ge=MIN_WISHING_BOWL_COINS, le=9999)
+    wishing_bowl: bool = True
     set_active: bool = True
 
     @field_validator("name")
@@ -112,6 +155,11 @@ class PetCreateRequest(BaseModel):
         if isinstance(value, str):
             return value.strip().lower()
         return value
+
+    @field_validator("primary_trait", mode="before")
+    @classmethod
+    def normalize_primary_trait(cls, value: object) -> str:
+        return normalize_trait_name(str(value) if value is not None else None)
 
 
 class PetUpdateRequest(BaseModel):
@@ -155,6 +203,13 @@ class PetUpdateRequest(BaseModel):
         if isinstance(value, str):
             return value.strip().lower()
         return value
+
+    @field_validator("primary_trait", mode="before")
+    @classmethod
+    def normalize_optional_primary_trait(cls, value: object) -> Optional[str]:
+        if value is None:
+            return None
+        return normalize_trait_name(str(value))
 
 
 class FactCreateRequest(BaseModel):

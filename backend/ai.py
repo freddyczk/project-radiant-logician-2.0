@@ -39,7 +39,8 @@ GMT_PLUS_8 = timezone(timedelta(hours=8))
 MIN_INSIGHT_PROB: float = 1.0 / 88.0  # ~1.1364% at Level 1
 MAX_INSIGHT_PROB: float = 1.0 / 8.0   # 12.5000% at Level 88
 LOW_BOND_THRESHOLD: int = 35
-DAY_NIGHT_AFFINITY_MULTIPLIER: float = 1.25  # +25% odds bonus when period matches species
+DAY_NIGHT_AFFINITY_MULTIPLIER: float = 1.25  # +25% odds bonus when Day/Night matches species
+BALANCED_AFFINITY_MULTIPLIER: float = 1.125  # +12.5% steady all-day harmony bonus for balanced species
 
 VALID_FACT_CATEGORIES: dict[str, str] = {
     "hobby": "Hobby",
@@ -83,13 +84,19 @@ _GOLDEN_LEVELUP_FALLBACKS: tuple[str, ...] = (
 
 _SPECIES_SOUND_PREFIX: dict[str, str] = {
     "cat": "*Meow~*",
-    "rabbit": "*Sniff-sniff~*",
+    "oyen": "*Mrrrow!*",
+    "scottish_fold": "*Mew~*",
     "shiba": "*Arf!*",
-    "dove": "*Coo~*",
+    "corgi": "*Boof!*",
+    "pomeranian": "*Yip!*",
+    "arowana": "*Swish~*",
     "goldfish": "*Bloop~*",
-    "tortoise": "*Huff~*",
-    "hamster": "*Squeak!*",
+    "sugar_glider": "*Chirp~*",
     "hedgehog": "*Snuffle~*",
+    "rabbit": "*Sniff-sniff~*",
+    "tortoise": "*Huff~*",
+    "dove": "*Coo~*",
+    "hamster": "*Squeak!*",
 }
 
 
@@ -149,7 +156,10 @@ def compute_insight_probability(
     if species:
         sp_info = _safe_species_info(species)
         species_active_period = str(sp_info.get("active_period", "day"))
-        if species_active_period == current_period:
+        if species_active_period == "balanced":
+            day_night_bonus_active = True
+            effective_prob = min(0.5, effective_prob * BALANCED_AFFINITY_MULTIPLIER)
+        elif species_active_period == current_period:
             day_night_bonus_active = True
             effective_prob = min(0.5, effective_prob * DAY_NIGHT_AFFINITY_MULTIPLIER)
 

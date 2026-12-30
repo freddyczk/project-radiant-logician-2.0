@@ -142,3 +142,26 @@ def check_v2_2_schema() -> bool:
     except Exception as exc:
         logger.warning("Schema v2.2 check failed: %s", exc)
         return False
+
+
+def check_v2_2_phase2_schema() -> bool:
+    """Return True if v2.2 Phase 2 migration (`trait_xp_json` column) is applied."""
+    if not SUPABASE_DB_URL:
+        return False
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'v2_pets'
+                      AND column_name = 'trait_xp_json'
+                    LIMIT 1
+                    """
+                )
+                return cur.fetchone() is not None
+    except Exception as exc:
+        logger.warning("Schema v2.2 Phase 2 check failed: %s", exc)
+        return False
