@@ -35,6 +35,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Calico Cat",
         "code": "CAT",
         "tier": "standard",
+        "active_period": "night",
         "accent_hex": "#E05A47",
         "origin": "Japanese Maneki-neko tradition (Edo-period shops and households)",
         "lucky_story": (
@@ -60,6 +61,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Lop Rabbit",
         "code": "RAB",
         "tier": "standard",
+        "active_period": "night",
         "accent_hex": "#A87CE6",
         "origin": "East Asian & European household folklore celebrating nimble hares and rabbits",
         "lucky_story": (
@@ -85,6 +87,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Shiba Inu",
         "code": "SHB",
         "tier": "standard",
+        "active_period": "day",
         "accent_hex": "#D98A3A",
         "origin": "Traditional Japanese companion and hearth-guardian breed",
         "lucky_story": (
@@ -110,6 +113,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "White Dove",
         "code": "DOV",
         "tier": "standard",
+        "active_period": "day",
         "accent_hex": "#38BDF8",
         "origin": "Global cultural emblem of peace, homecoming, and trusted messages",
         "lucky_story": (
@@ -135,6 +139,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Ryukin Goldfish",
         "code": "GLD",
         "tier": "standard",
+        "active_period": "day",
         "accent_hex": "#F97316",
         "origin": "Classic East Asian courtyard pond and household ornamental fish",
         "lucky_story": (
@@ -160,6 +165,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Star Tortoise",
         "code": "TRT",
         "tier": "standard",
+        "active_period": "day",
         "accent_hex": "#16A34A",
         "origin": "Ancient Asian and Mediterranean symbol of endurance and long life",
         "lucky_story": (
@@ -185,6 +191,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Golden Hamster",
         "code": "HAM",
         "tier": "standard",
+        "active_period": "night",
         "accent_hex": "#EAB308",
         "origin": "Beloved household pocket companion known for clever gathering habits",
         "lucky_story": (
@@ -210,6 +217,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "label": "Pygmy Hedgehog",
         "code": "HDG",
         "tier": "standard",
+        "active_period": "night",
         "accent_hex": "#8B5A3C",
         "origin": "European garden and cottage folklore honoring quiet garden guardians",
         "lucky_story": (
@@ -481,6 +489,7 @@ def _build_catalog() -> None:
                             "species_info": {
                                 "id": sp_id,
                                 "name": sp["name"],
+                                "active_period": sp["active_period"],
                                 "origin": sp["origin"],
                                 "lucky_story": sp["lucky_story"],
                                 "modern_meaning": sp["modern_meaning"],
@@ -628,6 +637,7 @@ def get_catalog_summary() -> dict[str, Any]:
                 "label": sp["label"],
                 "code": sp["code"],
                 "tier": sp["tier"],
+                "active_period": sp["active_period"],
                 "accent_hex": sp["accent_hex"],
                 "origin": sp["origin"],
                 "lucky_story": sp["lucky_story"],

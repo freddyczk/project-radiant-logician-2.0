@@ -38,6 +38,7 @@
         label: "Calico Cat",
         code: "CAT",
         tier: "standard",
+        active_period: "night",
         accent_hex: "#E05A47",
         origin: "Japanese Maneki-neko tradition (Edo-period shops and households)",
         lucky_story: "In Edo-period Japan, welcoming calico shop cats became beloved symbols of hospitality because warm, attentive hosts naturally attracted loyal visitors.",
@@ -53,6 +54,7 @@
         label: "Lop Rabbit",
         code: "RAB",
         tier: "standard",
+        active_period: "night",
         accent_hex: "#A87CE6",
         origin: "East Asian & European household folklore celebrating nimble hares and rabbits",
         lucky_story: "Across both East Asia and Europe, rabbits earned a reputation for resourcefulness and renewal because they thrive by staying alert, gentle, and quick on their feet.",
@@ -68,6 +70,7 @@
         label: "Shiba Inu",
         code: "SHB",
         tier: "standard",
+        active_period: "day",
         accent_hex: "#D98A3A",
         origin: "Traditional Japanese companion and hearth-guardian breed",
         lucky_story: "Families across Japan treasured sturdy Shiba companions for their steady alertness, cleanliness, and steadfast loyalty through every season.",
@@ -83,6 +86,7 @@
         label: "White Dove",
         code: "DOV",
         tier: "standard",
+        active_period: "day",
         accent_hex: "#38BDF8",
         origin: "Global cultural emblem of peace, homecoming, and trusted messages",
         lucky_story: "For centuries, doves symbolized safe return and welcome news because homing birds relied on calm bearings and clear skies to reach their destination.",
@@ -98,6 +102,7 @@
         label: "Ryukin Goldfish",
         code: "GLD",
         tier: "standard",
+        active_period: "day",
         accent_hex: "#F97316",
         origin: "Classic East Asian courtyard pond and household ornamental fish",
         lucky_story: "Goldfish became a cherished symbol of household surplus and calm stewardship because healthy ponds require clean water, patience, and balanced daily care.",
@@ -113,6 +118,7 @@
         label: "Star Tortoise",
         code: "TRT",
         tier: "standard",
+        active_period: "day",
         accent_hex: "#16A34A",
         origin: "Ancient Asian and Mediterranean symbol of endurance and long life",
         lucky_story: "Admired for outliving storms and rushing rivals alike, tortoises came to represent durable wisdom: small, unhurried steps compound into remarkable distance.",
@@ -128,6 +134,7 @@
         label: "Golden Hamster",
         code: "HAM",
         tier: "standard",
+        active_period: "night",
         accent_hex: "#EAB308",
         origin: "Beloved household pocket companion known for clever gathering habits",
         lucky_story: "Golden hamsters naturally store seeds for tomorrow, making them an endearing modern emblem of smart saving, tidy preparation, and cozy resourcefulness.",
@@ -143,6 +150,7 @@
         label: "Pygmy Hedgehog",
         code: "HDG",
         tier: "standard",
+        active_period: "night",
         accent_hex: "#8B5A3C",
         origin: "European garden and cottage folklore honoring quiet garden guardians",
         lucky_story: "Gardeners across Europe welcomed hedgehogs as lucky homestead guests because they quietly protected crops from pests while keeping to gentle, peaceful routines.",
@@ -476,21 +484,44 @@
     return getCollarColorsList().find((item) => item.key === norm) || getCollarColorsList()[0];
   }
 
+  function getGmt8PeriodNow() {
+    const nowUtcMs = Date.now();
+    const gmt8 = new Date(nowUtcMs + 8 * 60 * 60 * 1000);
+    const mins = gmt8.getUTCHours() * 60 + gmt8.getUTCMinutes();
+    return mins >= 390 && mins < 1140 ? "day" : "night";
+  }
+
   /**
    * Mirror backend/ai.py linear Lucky Insight probability (1/88 at Lv.1 -> 1/8 at Lv.88,
-   * halved when bond < 35) for instant client display if needed.
+   * halved when bond < 35, +25% when species matches real-time GMT+8 Day/Night period).
    */
-  function computeInsightOdds(level, affinity) {
+  function computeInsightOdds(level, affinity, speciesKey = null) {
     const lv = Math.max(1, Math.min(MAX_PET_LEVEL, Number(level || 1)));
     const aff = Math.max(0, Math.min(100, Number(affinity ?? 50)));
     const base = 1 / 88 + ((lv - 1) / 87) * (1 / 8 - 1 / 88);
     const penalty = aff < 35;
-    const eff = penalty ? base * 0.5 : base;
+    let eff = penalty ? base * 0.5 : base;
+
+    const currentPeriod = getGmt8PeriodNow();
+    let speciesPeriod = null;
+    let dayNightBonus = false;
+    if (speciesKey) {
+      const sp = getSpeciesInfo(speciesKey);
+      speciesPeriod = (sp && sp.active_period) || "day";
+      if (speciesPeriod === currentPeriod) {
+        dayNightBonus = true;
+        eff = Math.min(0.5, eff * 1.25);
+      }
+    }
+
     const denom = Math.max(1, Math.round(1 / eff));
     return {
       label: `1/${denom}`,
       percent: Number((eff * 100).toFixed(2)),
       carePenaltyActive: penalty,
+      currentPeriod,
+      speciesPeriod,
+      dayNightBonus,
     };
   }
 

@@ -1,4 +1,4 @@
-"""Pydantic v2 request validation models for the Tama-Neko 2.1 API."""
+"""Pydantic v2 request validation models for Tama-Neko v2.2 (Lucky Tails Sanctuary)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from backend.catalog import DEFAULT_COLLAR_COLOR, MAX_PET_LEVEL
 
 FactCategory = Literal["Hobby", "Job", "Family", "Habit", "Goal", "Personal"]
 CareAction = Literal["feed", "pet", "play", "bless"]
+PetGender = Literal["female", "male", "neutral"]
 
 _CATEGORY_CANONICAL: dict[str, str] = {
     "hobby": "Hobby",
@@ -31,8 +32,18 @@ def _normalize_non_empty_text(value: str, field_name: str, min_len: int, max_len
     return cleaned
 
 
+def _validate_email_value(value: str) -> str:
+    cleaned = value.strip().lower()
+    if "@" not in cleaned or cleaned.startswith("@") or cleaned.endswith("@"):
+        raise ValueError("Please provide a valid email address.")
+    local_part, _, domain_part = cleaned.partition("@")
+    if not local_part or "." not in domain_part or domain_part.startswith(".") or domain_part.endswith("."):
+        raise ValueError("Please provide a valid email address.")
+    return cleaned
+
+
 class AuthRequest(BaseModel):
-    """Email + password payload for signup and login."""
+    """Email + password payload for login."""
 
     email: str = Field(..., min_length=3, max_length=254)
     password: str = Field(..., min_length=6, max_length=128)
@@ -40,13 +51,33 @@ class AuthRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, value: str) -> str:
-        cleaned = value.strip().lower()
-        if "@" not in cleaned or cleaned.startswith("@") or cleaned.endswith("@"):
-            raise ValueError("Please provide a valid email address.")
-        local_part, _, domain_part = cleaned.partition("@")
-        if not local_part or "." not in domain_part or domain_part.startswith(".") or domain_part.endswith("."):
-            raise ValueError("Please provide a valid email address.")
-        return cleaned
+        return _validate_email_value(value)
+
+
+class SignupRequest(AuthRequest):
+    """Sign-up payload requiring explicit 18+ & Malaysian PDPA consent."""
+
+    consent_accepted: bool = False
+    consent_version: str = Field(default="v2.2-my-beta", min_length=1, max_length=40)
+    display_name: Optional[str] = Field(default=None, max_length=40)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Request payload for sending a Supabase password recovery email."""
+
+    email: str = Field(..., min_length=3, max_length=254)
+    redirect_to: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return _validate_email_value(value)
+
+
+class UpdatePasswordRequest(BaseModel):
+    """Request payload for updating password during PASSWORD_RECOVERY."""
+
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 
 class PetCreateRequest(BaseModel):
@@ -58,6 +89,8 @@ class PetCreateRequest(BaseModel):
     trait_secondary: str = Field(..., min_length=1, max_length=32)
     trait_tertiary: str = Field(..., min_length=1, max_length=32)
     collar_color: str = Field(default=DEFAULT_COLLAR_COLOR, min_length=1, max_length=32)
+    gender: PetGender = "female"
+    primary_trait: str = Field(default="Prosperous", min_length=1, max_length=32)
     set_active: bool = True
 
     @field_validator("name")
@@ -73,6 +106,13 @@ class PetCreateRequest(BaseModel):
             raise ValueError("Appearance fields cannot be blank.")
         return cleaned
 
+    @field_validator("gender", mode="before")
+    @classmethod
+    def normalize_gender(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 class PetUpdateRequest(BaseModel):
     """Partial update payload for renaming, customizing, toggling flags, stats, or care actions."""
@@ -83,6 +123,8 @@ class PetUpdateRequest(BaseModel):
     trait_secondary: Optional[str] = Field(default=None, min_length=1, max_length=32)
     trait_tertiary: Optional[str] = Field(default=None, min_length=1, max_length=32)
     collar_color: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    gender: Optional[PetGender] = None
+    primary_trait: Optional[str] = Field(default=None, min_length=1, max_length=32)
     action: Optional[CareAction] = None
     is_active: Optional[bool] = None
     is_favorite: Optional[bool] = None
@@ -107,9 +149,9 @@ class PetUpdateRequest(BaseModel):
             raise ValueError("Appearance fields cannot be blank.")
         return cleaned
 
-    @field_validator("action", mode="before")
+    @field_validator("action", "gender", mode="before")
     @classmethod
-    def normalize_action(cls, value: object) -> object:
+    def normalize_lower_enum(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip().lower()
         return value

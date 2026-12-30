@@ -1,16 +1,14 @@
 -- =============================================================================
--- Tama-Neko 2.0 / 2.1 (project-radiant-logician-2.0) — Supabase PostgreSQL Schema
+-- Tama-Neko v2.2 (Lucky Tails Sanctuary) — Supabase PostgreSQL Schema
 -- =============================================================================
 -- Safe to re-run (idempotent) and isolated from v1 tables via the `v2_` prefix.
 -- All objects live in the `public` schema and reference `auth.users(id)`.
--- If upgrading an existing v2.0 database, run `backend/migration_v2_1.sql`.
+-- If upgrading an existing v2.1 database, run `backend/migrations/v2_2_phase1.sql`.
 --
 -- Security / RLS Note:
 --   Row Level Security (RLS) is intentionally left disabled by default because
 --   the FastAPI backend connects via the server-side Supabase Postgres pooler
 --   role and enforces `owner_id = authenticated_user_id` on every SQL query.
---   (Optional hardening: see the commented RLS + service_role bypass section at
---   the bottom of this file if you also want RLS enabled at the database layer.)
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -27,7 +25,24 @@ end;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 2. public.v2_pets — Realistic lucky pets (3,600 deterministic combos, Lv 1..88)
+-- 2. public.v2_profiles — User economy, daily check-in streak, and PDPA consent
+-- -----------------------------------------------------------------------------
+create table if not exists public.v2_profiles (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    display_name text not null default '',
+    lucky_coins integer not null default 88 check (lucky_coins >= 0),
+    last_checkin_date date,
+    checkin_streak integer not null default 0 check (checkin_streak >= 0),
+    avatar_config jsonb not null default '{}'::jsonb,
+    networking_profile jsonb not null default '{}'::jsonb,
+    consent_accepted_at timestamptz,
+    consent_version text not null default 'v2.2-my-beta',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+-- -----------------------------------------------------------------------------
+-- 3. public.v2_pets — Realistic lucky pets (3,600 combos, Lv 1..88, cooldowns)
 -- -----------------------------------------------------------------------------
 create table if not exists public.v2_pets (
     id bigint generated always as identity primary key,
@@ -47,6 +62,17 @@ create table if not exists public.v2_pets (
     appearance_code text not null,
     affinity integer not null default 50 check (affinity between 0 and 100),
     fortune_level integer not null default 1 check (fortune_level between 1 and 88),
+    bond_xp integer not null default 0 check (bond_xp >= 0),
+    adopted_at timestamptz not null default now(),
+    gender text not null default 'female',
+    primary_trait text not null default 'Prosperous',
+    traits_json jsonb not null default '{"Prosperous":1,"Playful":1,"Loyal":1,"Gentle":1,"Curious":1,"Bold":1,"Wise":1,"Charming":1}'::jsonb,
+    daily_feed_count integer not null default 0,
+    last_feed_date date,
+    play_burst_count integer not null default 0,
+    play_rest_until timestamptz,
+    last_focus_at timestamptz,
+    last_pet_at timestamptz,
     is_active boolean not null default false,
     is_favorite boolean not null default false,
     created_at timestamptz not null default now(),
@@ -55,7 +81,7 @@ create table if not exists public.v2_pets (
 );
 
 -- -----------------------------------------------------------------------------
--- 3. public.v2_owner_facts — Owner memories known by a specific pet
+-- 4. public.v2_owner_facts — Owner memories known by a specific pet
 -- -----------------------------------------------------------------------------
 create table if not exists public.v2_owner_facts (
     id bigint generated always as identity primary key,
@@ -69,7 +95,7 @@ create table if not exists public.v2_owner_facts (
 );
 
 -- -----------------------------------------------------------------------------
--- 4. public.v2_pet_messages — Conversation history between owner and pet
+-- 5. public.v2_pet_messages — Conversation history between owner and pet
 -- -----------------------------------------------------------------------------
 create table if not exists public.v2_pet_messages (
     id bigint generated always as identity primary key,
@@ -83,7 +109,7 @@ create table if not exists public.v2_pet_messages (
 );
 
 -- -----------------------------------------------------------------------------
--- 5. public.v2_care_logs — Care actions (feed, pet, play, bless, chat, adopt)
+-- 6. public.v2_care_logs — Care actions (feed, pet, play, bless, chat, adopt, level_up)
 -- -----------------------------------------------------------------------------
 create table if not exists public.v2_care_logs (
     id bigint generated always as identity primary key,
@@ -96,7 +122,7 @@ create table if not exists public.v2_care_logs (
 );
 
 -- -----------------------------------------------------------------------------
--- 6. Indexes for fast owner-scoped and pet-scoped lookups
+-- 7. Indexes for fast owner-scoped and pet-scoped lookups
 -- -----------------------------------------------------------------------------
 create index if not exists idx_v2_pets_owner_id
     on public.v2_pets (owner_id);
@@ -132,8 +158,14 @@ create index if not exists idx_v2_care_logs_pet_created
     on public.v2_care_logs (pet_id, created_at desc);
 
 -- -----------------------------------------------------------------------------
--- 7. Auto-update `updated_at` triggers (idempotent drop + create)
+-- 8. Auto-update `updated_at` triggers (idempotent drop + create)
 -- -----------------------------------------------------------------------------
+drop trigger if exists trg_v2_profiles_updated_at on public.v2_profiles;
+create trigger trg_v2_profiles_updated_at
+before update on public.v2_profiles
+for each row
+execute function public.v2_set_updated_at();
+
 drop trigger if exists trg_v2_pets_updated_at on public.v2_pets;
 create trigger trg_v2_pets_updated_at
 before update on public.v2_pets
@@ -145,26 +177,3 @@ create trigger trg_v2_owner_facts_updated_at
 before update on public.v2_owner_facts
 for each row
 execute function public.v2_set_updated_at();
-
--- -----------------------------------------------------------------------------
--- 8. Optional Hardening: Row Level Security (commented out by default)
--- -----------------------------------------------------------------------------
--- If you want to enable RLS on v2 tables (e.g., to prevent accidental direct
--- client access via the Supabase anon key while still allowing the server-side
--- Postgres pooler / service_role backend to operate), uncomment the statements
--- below. Note that the `postgres` and `service_role` roles bypass RLS in
--- Supabase by default.
---
--- alter table public.v2_pets enable row level security;
--- alter table public.v2_owner_facts enable row level security;
--- alter table public.v2_pet_messages enable row level security;
--- alter table public.v2_care_logs enable row level security;
---
--- create policy "v2_pets_owner_all" on public.v2_pets
---     for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
--- create policy "v2_owner_facts_owner_all" on public.v2_owner_facts
---     for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
--- create policy "v2_pet_messages_owner_all" on public.v2_pet_messages
---     for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
--- create policy "v2_care_logs_owner_all" on public.v2_care_logs
---     for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);

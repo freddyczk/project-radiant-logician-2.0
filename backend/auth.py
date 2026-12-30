@@ -276,3 +276,69 @@ def get_current_user_id(
         )
 
     return user_id.strip()
+
+
+def request_password_reset(email: str, redirect_to: str | None = None) -> dict[str, Any]:
+    """Send a password recovery email via Supabase Auth `/auth/v1/recover`."""
+    _require_supabase_auth_config()
+    url = f"{SUPABASE_URL}/auth/v1/recover"
+    payload: dict[str, Any] = {"email": email}
+    if redirect_to:
+        payload["redirect_to"] = redirect_to
+
+    try:
+        http_json(
+            url=url,
+            method="POST",
+            headers=_supabase_headers(),
+            payload=payload,
+            timeout=20,
+        )
+    except UpstreamHTTPError as exc:
+        logger.warning("Supabase password reset failed (HTTP %s): %s", exc.status_code, exc.message)
+        http_status = (
+            exc.status_code
+            if 400 <= exc.status_code < 500
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        raise HTTPException(status_code=http_status, detail=exc.message) from exc
+
+    return {
+        "sent": True,
+        "message": "If an account exists for that email, a password recovery link has been sent.",
+    }
+
+
+def update_user_password(access_token: str, new_password: str) -> dict[str, Any]:
+    """Update the authenticated or recovering user's password via Supabase `/auth/v1/user`."""
+    _require_supabase_auth_config()
+    token = access_token.strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing recovery or session access token.",
+        )
+
+    url = f"{SUPABASE_URL}/auth/v1/user"
+    try:
+        data = http_json(
+            url=url,
+            method="PUT",
+            headers=_supabase_headers(access_token=token),
+            payload={"password": new_password},
+            timeout=20,
+        )
+    except UpstreamHTTPError as exc:
+        logger.warning("Supabase password update failed (HTTP %s): %s", exc.status_code, exc.message)
+        http_status = (
+            exc.status_code
+            if 400 <= exc.status_code < 500
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        raise HTTPException(status_code=http_status, detail=exc.message) from exc
+
+    return {
+        "updated": True,
+        "email": data.get("email"),
+        "message": "Password updated successfully! You can now continue in Lucky Tails Sanctuary.",
+    }

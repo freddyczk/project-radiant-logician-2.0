@@ -1,23 +1,23 @@
-"""Grounded Practical Wisdom + Level 1..88 Probability Engine for Tama-Neko 2.1.
+"""Grounded Practical Wisdom, GMT+8 Day/Night Affinity & Level 1..88 Engine (v2.2).
 
 Core rules:
 1. No magic, spells, horoscopes, or superstition — ever.
-2. Lucky Insight probability scales linearly from 1/8 (~12.5%) at Level 1
-   up to 1/3 (33.33%) at Level 88.
+2. Lucky Insight probability scales linearly from 1/88 (~1.14%) at Level 1
+   up to 1/8 (12.5%) at Level 88.
 3. Care/Bond Penalty: if bond/affinity < 35 (neglected), effective Lucky Insight
-   probability is cut in half and the wisdom tier downgrades to a very brief,
-   simple 1-sentence practical hint.
-4. When the roll does NOT trigger Lucky Insight (most turns): return a cute,
-   realistic species animal sound + short physical action immediately without
-   calling Gemini or spending API tokens.
-5. When the roll DOES trigger Lucky Insight: call `gemini-3.5-flash-lite`
-   (no frequency/presence penalty, no custom temperature/topK/topP, final
-   contents[] role strictly `"user"`, 1 retry after 1.0s on HTTP 503) to
-   deliver a sharp, practical tip, mental model, or grounded wise saying.
+   probability is cut in half and the wisdom tier downgrades to a brief 1-sentence hint.
+4. GMT+8 Day/Night Species Affinity: Day (06:30–18:59) and Night (19:00–06:29).
+   When a companion's species matches the current real-time GMT+8 period, its
+   Lucky Insight odds receive a +25% boost.
+5. Normal turns (roll misses) return a cute realistic species animal sound +
+   physical action immediately with zero Gemini API calls.
+6. Level-up milestones (every 80 bond points) generate a unique Gemini
+   `golden_fortune_insight` celebrating the companion's new level.
 """
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 import logging
 import random
 import re
@@ -34,9 +34,12 @@ GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
 
+GMT_PLUS_8 = timezone(timedelta(hours=8))
+
 MIN_INSIGHT_PROB: float = 1.0 / 88.0  # ~1.1364% at Level 1
 MAX_INSIGHT_PROB: float = 1.0 / 8.0   # 12.5000% at Level 88
 LOW_BOND_THRESHOLD: int = 35
+DAY_NIGHT_AFFINITY_MULTIPLIER: float = 1.25  # +25% odds bonus when period matches species
 
 VALID_FACT_CATEGORIES: dict[str, str] = {
     "hobby": "Hobby",
@@ -47,15 +50,12 @@ VALID_FACT_CATEGORIES: dict[str, str] = {
     "personal": "Personal",
 }
 
-# Matches `[SAVE_FACT: Category | Detail]` cleanly even with irregular whitespace.
 _SAVE_FACT_PATTERN = re.compile(
     r"\[\s*SAVE_FACT\s*:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]",
     re.IGNORECASE,
 )
 _ANY_SAVE_TAG_PATTERN = re.compile(r"\[\s*SAVE_FACT[^\]]*\]", re.IGNORECASE)
 
-# Grounded practical wisdom fallbacks used ONLY when a Lucky Insight roll hits
-# and Gemini is unconfigured or unavailable after retry (zero superstition).
 _FULL_WISDOM_FALLBACKS: tuple[str, ...] = (
     "Inversion helps when you feel stuck: instead of asking how to guarantee success, list the top three things that would guarantee failure and eliminate them first.",
     "Small reversible decisions deserve speed, while hard-to-reverse decisions deserve patience. Knowing which door you are walking through saves enormous energy.",
@@ -72,6 +72,15 @@ _BRIEF_HINT_FALLBACKS: tuple[str, ...] = (
     "Pause for one steady breath before answering; clear timing beats rushing.",
 )
 
+_GOLDEN_LEVELUP_FALLBACKS: tuple[str, ...] = (
+    "Compounding works quietly before it works visibly—the steady small habits that carried you to this milestone will carry you twice as far next month.",
+    "Clear boundaries protect your energy better than sheer willpower ever will; say a calm no to one low-value distraction this week.",
+    "Notice what consistently gives you energy rather than draining it, and schedule one hour of that craft first on your busiest day.",
+    "Good fortune often looks like showing up prepared when an ordinary conversation turns into an unexpected opportunity.",
+    "When a plan feels fragile, simplify it by half—simple systems survive busy weeks far better than complex ones.",
+    "Ask one thoughtful follow-up question in every important conversation this week; genuine curiosity opens doors that rushing walks right past.",
+)
+
 _SPECIES_SOUND_PREFIX: dict[str, str] = {
     "cat": "*Meow~*",
     "rabbit": "*Sniff-sniff~*",
@@ -84,23 +93,65 @@ _SPECIES_SOUND_PREFIX: dict[str, str] = {
 }
 
 
-def compute_insight_probability(level: int, affinity: int) -> dict[str, Any]:
-    """Compute Lucky Insight odds from Level (1..88) and Care/Bond affinity (0..100).
+def now_gmt8() -> datetime:
+    """Return the current timezone-aware datetime in GMT+8 (Malaysia/Singapore)."""
+    return datetime.now(GMT_PLUS_8)
 
-    - Linear progression from 1/8 (~12.5%) at Level 1 to 1/3 (33.33%) at Level 88.
-    - If affinity < 35, effective probability is halved and wisdom downgrades to
-      `brief_hint`.
+
+def today_gmt8() -> date:
+    """Return today's calendar date in GMT+8."""
+    return now_gmt8().date()
+
+
+def get_gmt8_day_night_period(dt: datetime | None = None) -> str:
+    """Classify GMT+8 time into 'day' (06:30–18:59) or 'night' (19:00–06:29)."""
+    current = now_gmt8() if dt is None else dt.astimezone(GMT_PLUS_8)
+    minutes_of_day = current.hour * 60 + current.minute
+    # Day starts at 06:30 (390 min) and runs through 18:59 (1139 min).
+    return "day" if 390 <= minutes_of_day < 1140 else "night"
+
+
+def _safe_species_info(species: str) -> dict[str, Any]:
+    """Return catalog metadata for a species, defaulting cleanly to `cat` if unknown."""
+    try:
+        return get_species_info(species)
+    except ValueError:
+        return get_species_info("cat")
+
+
+def compute_insight_probability(
+    level: int,
+    affinity: int,
+    species: str | None = None,
+    now_dt: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute Lucky Insight odds from Level (1..88), Bond (0..100), and GMT+8 Day/Night affinity.
+
+    - Linear progression from 1/88 (~1.14%) at Level 1 to 1/8 (12.5%) at Level 88.
+    - If affinity < 35, effective probability is halved and wisdom downgrades to `brief_hint`.
+    - If `species` matches the active GMT+8 period (Day 06:30–18:59 or Night 19:00–06:29),
+      effective probability receives a +25% bonus.
     """
     clamped_level = max(1, min(MAX_PET_LEVEL, int(level)))
     clamped_affinity = max(0, min(100, int(affinity)))
 
-    # Linear interpolation across 87 steps from Level 1 -> Level 88.
     progress = (clamped_level - 1) / float(MAX_PET_LEVEL - 1)
     base_prob = MIN_INSIGHT_PROB + progress * (MAX_INSIGHT_PROB - MIN_INSIGHT_PROB)
 
     care_penalty_active = clamped_affinity < LOW_BOND_THRESHOLD
     effective_prob = base_prob * 0.5 if care_penalty_active else base_prob
     wisdom_tier = "brief_hint" if care_penalty_active else "full_insight"
+
+    current_period = get_gmt8_day_night_period(now_dt)
+    species_active_period: str | None = None
+    day_night_bonus_active = False
+
+    if species:
+        sp_info = _safe_species_info(species)
+        species_active_period = str(sp_info.get("active_period", "day"))
+        if species_active_period == current_period:
+            day_night_bonus_active = True
+            effective_prob = min(0.5, effective_prob * DAY_NIGHT_AFFINITY_MULTIPLIER)
 
     odds_denom = max(1, int(round(1.0 / effective_prob)))
     return {
@@ -112,15 +163,10 @@ def compute_insight_probability(level: int, affinity: int) -> dict[str, Any]:
         "insight_chance_label": f"1/{odds_denom}",
         "care_penalty_active": care_penalty_active,
         "wisdom_tier": wisdom_tier,
+        "current_period": current_period,
+        "species_active_period": species_active_period,
+        "day_night_bonus_active": day_night_bonus_active,
     }
-
-
-def _safe_species_info(species: str) -> dict[str, Any]:
-    """Return catalog metadata for a species, defaulting cleanly to `cat` if unknown."""
-    try:
-        return get_species_info(species)
-    except ValueError:
-        return get_species_info("cat")
 
 
 def build_welcome_message(pet: dict[str, Any]) -> str:
@@ -129,7 +175,7 @@ def build_welcome_message(pet: dict[str, Any]) -> str:
     sound_line = sp_info["sound_bank"][0]
     name = str(pet.get("name", "Mochi"))
     return (
-        f"{sound_line} {name} the {sp_info['name']} settles into your sanctuary! "
+        f"{sound_line} {name} the {sp_info['name']} settles into Lucky Tails Sanctuary! "
         f"Known for {sp_info['modern_meaning'].rstrip('.').lower()}."
     )
 
@@ -186,6 +232,7 @@ def _build_grounded_wisdom_prompt(
     pet_name = str(pet.get("name", "Mochi"))
     level = int(pet.get("fortune_level", pet.get("level", 1)))
     affinity = int(pet.get("affinity", 50))
+    primary_trait = str(pet.get("primary_trait") or "Prosperous")
 
     if facts:
         fact_lines = "\n".join(
@@ -197,11 +244,11 @@ def _build_grounded_wisdom_prompt(
 
     if wisdom_tier == "brief_hint":
         tier_instruction = (
-            "WISDOM TIER — BRIEF HINT (LOW BOND / NEGLECTED PENALTY ACTIVE):\n"
-            f"- Your bond with your owner is currently low ({affinity}/100), so your focus is short.\n"
+            "WISDOM TIER — BRIEF HINT (LOW BOND PENALTY ACTIVE):\n"
+            f"- Your bond with your owner is currently low ({affinity}/100), so keep it brief.\n"
             f"- Start with `{sound_cue}` followed by ONE very brief, simple, practical 1-sentence hint "
             "tailored to their message (under 25 words total).\n"
-            "- Keep it warm and helpful, without scolding."
+            "- Stay warm and encouraging without scolding."
         )
     else:
         tier_instruction = (
@@ -215,15 +262,14 @@ def _build_grounded_wisdom_prompt(
 
     return (
         f"You are {pet_name}, a realistic {sp_info['name']} companion (Level {level}/{MAX_PET_LEVEL}, "
-        f"Bond {affinity}/100) in the Tama-Neko sanctuary.\n"
+        f"Bond {affinity}/100, Trait: {primary_trait}) in Lucky Tails Sanctuary.\n"
         f"Cultural heritage: {sp_info['origin']}.\n"
         f"Modern theme: {sp_info['modern_meaning']}\n\n"
         "STRICT GROUNDED REALISM RULE (NON-NEGOTIABLE):\n"
         "- NEVER claim magical powers, spells, supernatural luck, horoscopes, zodiac predictions, "
-        "psychic abilities, or mystical charms.\n"
+        "psychic abilities, financial advice, or mystical charms.\n"
         "- Real-world 'luck' comes from clear thinking, preparation, good timing, calm habits, "
-        "and observant action.\n"
-        "- Speak warmly and clearly as a sharp, grounded companion sharing an uncommon moment of clarity.\n\n"
+        "and observant action. Keep insights framed for entertainment and practical reflection.\n\n"
         f"{tier_instruction}\n\n"
         "KNOWN OWNER MEMORIES (PASSIVE BACKGROUND CONTEXT):\n"
         f"{fact_lines}\n\n"
@@ -253,7 +299,6 @@ def _build_gemini_contents(
             continue
         gemini_role = "user" if msg.get("role") == "user" else "model"
 
-        # Drop leading model turns (e.g., initial adoption greeting) so history begins with 'user'.
         if not normalized and gemini_role == "model":
             continue
 
@@ -315,87 +360,26 @@ def _extract_gemini_text(response_data: dict[str, Any]) -> str:
     return "".join(chunks).strip()
 
 
-def generate_pet_reply(
-    pet: dict[str, Any],
-    facts: list[dict[str, Any]],
-    recent_messages: list[dict[str, Any]],
-    user_message: str,
-    *,
-    roll_override: float | None = None,
-) -> dict[str, Any]:
-    """Generate either a realistic animal-sound reply or a rare Gemini Lucky Insight.
-
-    Args:
-        pet: Enriched or raw pet dict containing `species`, `fortune_level`/`level`, `affinity`.
-        facts: Known owner memories for this pet.
-        recent_messages: Up to 6 recent chronological messages.
-        user_message: Current user message text.
-        roll_override: Optional float in [0.0, 1.0) for deterministic unit tests.
-
-    Returns:
-        {
-            "reply": str,
-            "extracted_fact": {"category": str, "detail": str} | None,
-            "used_fallback": bool,
-            "is_lucky_insight": bool,
-            "insight_chance_label": str,
-            "insight_chance_percent": float,
-            "care_penalty_active": bool,
-            "wisdom_tier": "full_insight" | "brief_hint",
-            "error_summary": str | None,
-        }
-    """
-    species = str(pet.get("species", "cat")).lower()
-    level = int(pet.get("fortune_level", pet.get("level", 1)))
-    affinity = int(pet.get("affinity", 50))
-
-    odds = compute_insight_probability(level=level, affinity=affinity)
-    roll = random.random() if roll_override is None else float(roll_override)
-    triggered_insight = roll < odds["effective_probability"]
-
-    # Normal turn (most of the time): adorable realistic animal sound + action, 0 Gemini tokens!
-    if not triggered_insight:
-        return {
-            "reply": _choose_animal_sound_reply(species, recent_messages),
-            "extracted_fact": None,
-            "used_fallback": False,
-            "is_lucky_insight": False,
-            "insight_chance_label": odds["insight_chance_label"],
-            "insight_chance_percent": odds["insight_chance_percent"],
-            "care_penalty_active": odds["care_penalty_active"],
-            "wisdom_tier": odds["wisdom_tier"],
-            "error_summary": None,
-        }
-
-    # Rare Lucky Insight triggered! Call gemini-3.5-flash-lite if configured.
+def _call_gemini_generate(
+    system_prompt: str,
+    contents: list[dict[str, Any]],
+    max_output_tokens: int = 280,
+) -> tuple[str, str | None]:
+    """Call gemini-3.5-flash-lite cleanly with 1 retry after 1.0s on HTTP 503."""
     if not is_gemini_configured():
-        return {
-            "reply": _choose_grounded_wisdom_fallback(species, odds["wisdom_tier"], recent_messages),
-            "extracted_fact": None,
-            "used_fallback": True,
-            "is_lucky_insight": True,
-            "insight_chance_label": odds["insight_chance_label"],
-            "insight_chance_percent": odds["insight_chance_percent"],
-            "care_penalty_active": odds["care_penalty_active"],
-            "wisdom_tier": odds["wisdom_tier"],
-            "error_summary": "GEMINI_API_KEY is not configured.",
-        }
+        return "", "GEMINI_API_KEY is not configured."
 
-    system_prompt = _build_grounded_wisdom_prompt(pet, facts, odds["wisdom_tier"])
-    contents = _build_gemini_contents(recent_messages, user_message)
-
-    # Strict gemini-3.5-flash-lite compatibility:
-    # - Do NOT send frequencyPenalty or presencePenalty.
-    # - Do NOT rely on custom temperature, topK, or topP.
-    # - Final entry in contents[] is guaranteed to be role "user".
-    max_tokens = 120 if odds["wisdom_tier"] == "brief_hint" else 280
+    # Strict gemini-3.5-flash-lite rules:
+    # - Never send frequencyPenalty or presencePenalty.
+    # - Never rely on custom temperature, topK, or topP.
+    # - Last entry in contents[] is always role "user".
     payload: dict[str, Any] = {
         "systemInstruction": {
             "parts": [{"text": system_prompt}],
         },
         "contents": contents,
         "generationConfig": {
-            "maxOutputTokens": max_tokens,
+            "maxOutputTokens": max_output_tokens,
         },
     }
 
@@ -415,29 +399,12 @@ def generate_pet_reply(
                 payload=payload,
                 timeout=25,
             )
-            raw_reply = _extract_gemini_text(response_data)
-            if not raw_reply:
-                last_error = "Gemini returned an empty response."
-                logger.warning("Gemini returned empty candidate text (attempt %d).", attempt + 1)
-                break
-
-            clean_reply, extracted_fact = parse_reply_and_fact(raw_reply)
-            if not clean_reply:
-                clean_reply = _choose_grounded_wisdom_fallback(
-                    species, odds["wisdom_tier"], recent_messages
-                )
-
-            return {
-                "reply": clean_reply,
-                "extracted_fact": extracted_fact,
-                "used_fallback": False,
-                "is_lucky_insight": True,
-                "insight_chance_label": odds["insight_chance_label"],
-                "insight_chance_percent": odds["insight_chance_percent"],
-                "care_penalty_active": odds["care_penalty_active"],
-                "wisdom_tier": odds["wisdom_tier"],
-                "error_summary": None,
-            }
+            text = _extract_gemini_text(response_data)
+            if text:
+                return text, None
+            last_error = "Gemini returned an empty response."
+            logger.warning("Gemini returned empty text (attempt %d).", attempt + 1)
+            break
         except UpstreamHTTPError as exc:
             last_error = f"Gemini HTTP {exc.status_code}: {exc.message}"
             if exc.status_code == 503 and attempt == 0:
@@ -447,21 +414,138 @@ def generate_pet_reply(
                 )
                 time.sleep(1.0)
                 continue
-            logger.warning("Gemini Lucky Insight call failed (attempt %d): %s", attempt + 1, last_error)
+            logger.warning("Gemini request failed (attempt %d): %s", attempt + 1, last_error)
             break
         except Exception as exc:
             last_error = f"Unexpected Gemini error: {exc}"
-            logger.exception("Unexpected error during Gemini Lucky Insight call.")
+            logger.exception("Unexpected error during Gemini call.")
             break
 
-    return {
-        "reply": _choose_grounded_wisdom_fallback(species, odds["wisdom_tier"], recent_messages),
-        "extracted_fact": None,
-        "used_fallback": True,
-        "is_lucky_insight": True,
+    return "", last_error
+
+
+def generate_golden_fortune_insight(
+    pet: dict[str, Any],
+    facts: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Generate a unique celebratory Golden Fortune Insight when a pet levels up."""
+    sp_key = str(pet.get("species", "cat")).lower()
+    sp_info = _safe_species_info(sp_key)
+    sound_cue = _SPECIES_SOUND_PREFIX.get(sp_key, "*Meow~*")
+    pet_name = str(pet.get("name", "Mochi"))
+    new_level = int(pet.get("fortune_level", pet.get("level", 2)))
+    primary_trait = str(pet.get("primary_trait") or "Prosperous")
+
+    fact_summary = (
+        "\n".join(f"- [{f.get('category', 'Personal')}] {f.get('detail', '')}" for f in (facts or [])[:8])
+        or "- (No saved owner memories yet.)"
+    )
+
+    system_prompt = (
+        f"You are {pet_name}, a realistic {sp_info['name']} companion in Lucky Tails Sanctuary "
+        f"who just reached Level {new_level}/{MAX_PET_LEVEL}! Primary trait: {primary_trait}.\n"
+        f"Modern theme: {sp_info['modern_meaning']}\n\n"
+        "RULES:\n"
+        "- NEVER claim magic, spells, horoscopes, zodiac fortunes, or supernatural powers.\n"
+        f"- Start with `{sound_cue}` and celebrate reaching Level {new_level} with ONE crisp, "
+        "memorable, practical mental model or grounded life tip (2 sentences max) that helps "
+        "your owner create real-world good fortune through clear thinking and habits.\n"
+        "- Do NOT output any [SAVE_FACT: ...] tag.\n\n"
+        f"Optional background context about owner (mention only if genuinely natural):\n{fact_summary}"
+    )
+
+    contents = [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "text": (
+                        f"Celebrate reaching Level {new_level} with a unique Golden Fortune Insight "
+                        f"reflecting your {primary_trait} trait."
+                    )
+                }
+            ],
+        }
+    ]
+
+    raw_text, err = _call_gemini_generate(system_prompt, contents, max_output_tokens=180)
+    if raw_text:
+        clean_text, _ = parse_reply_and_fact(raw_text)
+        if clean_text:
+            return {"insight": clean_text, "used_fallback": False, "error_summary": None}
+
+    fallback = f"{sound_cue} (Level {new_level} Milestone!) {random.choice(_GOLDEN_LEVELUP_FALLBACKS)}"
+    return {"insight": fallback, "used_fallback": True, "error_summary": err}
+
+
+def generate_pet_reply(
+    pet: dict[str, Any],
+    facts: list[dict[str, Any]],
+    recent_messages: list[dict[str, Any]],
+    user_message: str,
+    *,
+    roll_override: float | None = None,
+    now_dt: datetime | None = None,
+) -> dict[str, Any]:
+    """Generate either a realistic animal-sound reply or a rare Gemini Lucky Insight."""
+    species = str(pet.get("species", "cat")).lower()
+    level = int(pet.get("fortune_level", pet.get("level", 1)))
+    affinity = int(pet.get("affinity", 50))
+
+    odds = compute_insight_probability(
+        level=level,
+        affinity=affinity,
+        species=species,
+        now_dt=now_dt,
+    )
+    roll = random.random() if roll_override is None else float(roll_override)
+    triggered_insight = roll < odds["effective_probability"]
+
+    base_meta = {
         "insight_chance_label": odds["insight_chance_label"],
         "insight_chance_percent": odds["insight_chance_percent"],
         "care_penalty_active": odds["care_penalty_active"],
         "wisdom_tier": odds["wisdom_tier"],
+        "current_period": odds["current_period"],
+        "species_active_period": odds["species_active_period"],
+        "day_night_bonus_active": odds["day_night_bonus_active"],
+    }
+
+    # Normal turn: realistic species sound + physical action with 0 Gemini tokens.
+    if not triggered_insight:
+        return {
+            **base_meta,
+            "reply": _choose_animal_sound_reply(species, recent_messages),
+            "extracted_fact": None,
+            "used_fallback": False,
+            "is_lucky_insight": False,
+            "error_summary": None,
+        }
+
+    # Rare Lucky Insight triggered!
+    system_prompt = _build_grounded_wisdom_prompt(pet, facts, odds["wisdom_tier"])
+    contents = _build_gemini_contents(recent_messages, user_message)
+    max_tokens = 120 if odds["wisdom_tier"] == "brief_hint" else 280
+
+    raw_reply, last_error = _call_gemini_generate(system_prompt, contents, max_output_tokens=max_tokens)
+    if raw_reply:
+        clean_reply, extracted_fact = parse_reply_and_fact(raw_reply)
+        if not clean_reply:
+            clean_reply = _choose_grounded_wisdom_fallback(species, odds["wisdom_tier"], recent_messages)
+        return {
+            **base_meta,
+            "reply": clean_reply,
+            "extracted_fact": extracted_fact,
+            "used_fallback": False,
+            "is_lucky_insight": True,
+            "error_summary": None,
+        }
+
+    return {
+        **base_meta,
+        "reply": _choose_grounded_wisdom_fallback(species, odds["wisdom_tier"], recent_messages),
+        "extracted_fact": None,
+        "used_fallback": True,
+        "is_lucky_insight": True,
         "error_summary": last_error,
     }

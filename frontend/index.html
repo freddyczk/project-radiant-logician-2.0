@@ -3,16 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tama-Neko — Radiant Sanctuary</title>
+  <title>Tama-Neko: Lucky Tails Sanctuary</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Layered Sunlit Sanctuary Sky & Rolling Meadow Backdrop -->
+  <!-- Layered Fortune Day / Fortune Night Sky & Rolling Meadow Backdrop -->
   <div class="world-backdrop" aria-hidden="true">
     <div class="world-sun"></div>
+    <div class="world-moon"></div>
+    <div class="world-stars">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
     <div class="world-cloud cloud-a"></div>
     <div class="world-cloud cloud-b"></div>
     <div class="world-hill hill-far"></div>
@@ -32,14 +37,14 @@
         <div class="sanctuary-crest">
           <img
             src="assets/logo.jpg"
-            alt="Tama-Neko Radiant Sanctuary"
+            alt="Tama-Neko: Lucky Tails Sanctuary"
             class="header-logo-img"
           >
         </div>
 
         <div class="brand-text">
           <h1 class="brand-title">Tama-Neko</h1>
-          <p class="brand-subtitle">Radiant Sanctuary</p>
+          <p class="brand-subtitle">Lucky Tails Sanctuary</p>
         </div>
 
         <div id="header-active-pill" class="companion-pill hidden" title="Active sanctuary companion">
@@ -50,17 +55,36 @@
       </div>
 
       <div class="topbar-actions">
+        <button
+          id="btn-preview-day-night"
+          type="button"
+          class="api-status-pill"
+          title="Visual preview only — Lucky Insight Day/Night bonuses always use real GMT+8 time"
+        >
+          <span id="preview-daynight-icon">☀</span>
+          <span id="preview-daynight-text">Preview Night</span>
+        </button>
+
         <button id="api-status-badge" type="button" class="api-status-pill" title="Click to check sanctuary connection">
           <span id="api-status-dot" class="status-dot status-checking"></span>
           <span id="api-status-text">Connecting…</span>
         </button>
 
         <div id="header-auth-actions" class="header-auth-actions hidden">
+          <span id="header-coins-pill" class="coins-pill" title="Lucky Coins balance">
+            🪙 <span id="header-coins-count">88</span>
+          </span>
+          <button id="btn-daily-checkin" type="button" class="rpg-btn rpg-btn-emerald rpg-btn-sm" title="Claim +8 Lucky Coins once per GMT+8 day (+18 bonus on 7-day streak)">
+            🎁 Check In (+8)
+          </button>
           <button id="btn-open-adopt" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm">
             + Adopt
           </button>
           <button id="btn-export-sanctuary" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
             Export
+          </button>
+          <button id="btn-open-account-modal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm" title="Privacy, PDPA & Account Settings">
+            Privacy
           </button>
           <button id="btn-logout" type="button" class="rpg-btn rpg-btn-soft rpg-btn-sm">
             Log Out
@@ -72,19 +96,19 @@
 
   <main class="sanctuary-shell">
     <!-- =========================================================
-         AUTH VIEW (Welcome Gate with Custom Brand Logo)
+         AUTH VIEW (Welcome Gate + Forgot Password + MY PDPA Sign-Up)
     ========================================================== -->
     <section id="auth-view" class="auth-view">
       <div class="rpg-panel auth-card">
         <div class="auth-logo-wrap">
           <img
             src="assets/logo.jpg"
-            alt="Tama-Neko Radiant Sanctuary"
+            alt="Tama-Neko: Lucky Tails Sanctuary"
             class="auth-logo-img"
           >
         </div>
 
-        <h2 class="auth-heading">Welcome to Tama-Neko</h2>
+        <h2 class="auth-heading">Welcome to Lucky Tails Sanctuary</h2>
         <p class="auth-lead">
           Adopt realistic lucky companions across <strong>3,600</strong> classic looks, care for them daily, and gather rare grounded insights up to Level 88.
         </p>
@@ -105,13 +129,18 @@
               id="auth-email"
               type="email"
               autocomplete="email"
-              placeholder="you@sanctuary.dev"
+              placeholder="you@luckytails.dev"
               required
             >
           </div>
 
           <div class="field-group">
-            <label for="auth-password">Password</label>
+            <div class="label-action-row">
+              <label for="auth-password">Password</label>
+              <button id="btn-forgot-password" type="button" class="link-btn">
+                Forgot Password?
+              </button>
+            </div>
             <div class="password-wrap">
               <input
                 id="auth-password"
@@ -133,15 +162,35 @@
             </div>
           </div>
 
+          <!-- Mandatory UNCHECKED 18+ & Malaysian PDPA Consent Box (Sign-Up Only) -->
+          <div id="signup-consent-wrap" class="consent-box hidden">
+            <label class="consent-checkbox-label">
+              <input id="auth-consent-checkbox" type="checkbox">
+              <span>
+                I confirm that:
+                <strong>(a)</strong> I am <strong>18 years or older</strong>;
+                <strong>(b)</strong> I accept the
+                <button id="btn-open-legal-modal" type="button" class="link-btn inline-link">
+                  Terms of Use, Community Anti-Scam Rules, and Malaysian PDPA Privacy Notice
+                </button>
+                (including what data is collected, that optional networking details are voluntary, and that cloud hosting uses Supabase/Render/Cloudflare outside Malaysia); and
+                <strong>(c)</strong> I acknowledge that Lucky Insights are for <strong>entertainment only</strong> and I will <strong>never share passwords, bank details, or transfer money</strong> to other users.
+              </span>
+            </label>
+          </div>
+
           <div id="auth-feedback" class="inline-alert hidden" role="alert"></div>
 
           <button id="btn-auth-submit" type="submit" class="rpg-btn rpg-btn-gold rpg-btn-full">
-            Enter Sanctuary ▶
+            Enter Lucky Tails Sanctuary ▶
           </button>
         </form>
 
         <p id="auth-api-note" class="auth-footer-note">
-          Connected to <code>http://127.0.0.1:8000</code> · Radiant Sanctuary
+          Tama-Neko: Lucky Tails Sanctuary ·
+          <button id="btn-footer-legal-modal" type="button" class="link-btn inline-link">
+            Terms &amp; Malaysian PDPA Notice
+          </button>
         </p>
       </div>
     </section>
@@ -156,6 +205,7 @@
           <div class="companions-title-group">
             <h2>My Sanctuary Companions</h2>
             <span id="collection-progress-badge" class="pixel-badge badge-gold">0 / 3,600 Collected</span>
+            <span id="header-streak-badge" class="pixel-badge badge-emerald">Streak: 0d</span>
           </div>
 
           <div class="companions-filters">
@@ -198,10 +248,14 @@
         </div>
       </section>
 
-      <!-- 2. CENTER HERO SUNLIT HABITAT STAGE -->
-      <section id="active-pet-panel" class="habitat-stage-frame" aria-label="Sunlit companion habitat">
+      <!-- 2. CENTER HERO SUNLIT / MOONLIT HABITAT STAGE -->
+      <section id="active-pet-panel" class="habitat-stage-frame" aria-label="Sanctuary companion habitat">
         <div class="habitat-sky-layer" aria-hidden="true">
           <div class="habitat-sun-disc"></div>
+          <div class="habitat-moon-disc"></div>
+          <div class="habitat-stars">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
           <div class="habitat-cloud hc-1"></div>
           <div class="habitat-cloud hc-2"></div>
           <div class="habitat-hill-back"></div>
@@ -214,8 +268,8 @@
         <!-- Empty Habitat Prompt -->
         <div id="no-pet-stage" class="no-pet-stage hidden">
           <div class="rpg-panel no-pet-card">
-            <span class="pixel-badge badge-emerald">SUNLIT SANCTUARY</span>
-            <h3>Your Meadow Is Ready!</h3>
+            <span class="pixel-badge badge-emerald">LUCKY TAILS SANCTUARY</span>
+            <h3>Your Sanctuary Meadow Is Ready!</h3>
             <p>Choose from 8 realistic lucky animals and 3,600 classic combinations to welcome your first companion.</p>
             <button id="btn-stage-adopt" type="button" class="rpg-btn rpg-btn-gold">
               + Adopt Your First Companion
@@ -256,7 +310,7 @@
             <p id="pet-appearance-summary" class="habitat-caption-pill"></p>
           </div>
 
-          <!-- Right Flank: Companion Status & Care Card -->
+          <!-- Right Flank: Companion Status & Server-Validated Care Card -->
           <aside class="rpg-panel hud-stat-card" aria-label="Companion status and care actions">
             <div class="hud-name-bar">
               <form id="rename-form" class="rename-form">
@@ -285,17 +339,18 @@
 
             <div class="hud-level-mood-row">
               <span id="pet-fortune-level" class="pixel-badge badge-level">LV. 1 / 88</span>
-              <span id="pet-insight-odds" class="pixel-badge badge-gold" title="Chance of a rare practical insight (scales from 1/88 at Lv.1 to 1/8 at Lv.88)">
+              <span id="pet-insight-odds" class="pixel-badge badge-gold" title="Chance of a rare practical insight (scales 1/88 to 1/8, +25% during active Day/Night period)">
                 Insight Odds: 1/88
               </span>
             </div>
 
             <div class="hud-mood-row">
               <span id="pet-mood-badge" class="mood-pill">Mood: Cheerful ♪</span>
+              <span id="pet-daynight-badge" class="daynight-affinity-pill">☀ Day Affinity</span>
               <span id="pet-low-bond-note" class="low-bond-note hidden">Low bond (&lt;35): odds halved</span>
             </div>
 
-            <!-- Bond Gauge -->
+            <!-- Bond Gauge + Next Level (80 Bond XP) Progress -->
             <div class="rpg-gauge-box">
               <div class="gauge-label-row">
                 <span class="pixel-label">BOND</span>
@@ -305,28 +360,28 @@
                 <div id="pet-affinity-bar" class="rpg-gauge-fill" style="width: 50%;"></div>
               </div>
               <div class="gauge-meta-row">
+                <span id="pet-level-xp-text" class="meta-counts">Next LV: 0 / 80 bond</span>
                 <span id="pet-meta-counts" class="meta-counts">0 memories · 0 chats</span>
-                <span class="tap-hint">Tap pet to cheer!</span>
               </div>
             </div>
 
-            <!-- Tactile Care Buttons -->
+            <!-- Server-Validated Care Buttons (Feed +13, Play +8, Focus +6, Pet +3) -->
             <div class="care-pad-grid" aria-label="Care actions">
-              <button id="btn-care-feed" type="button" class="rpg-btn care-btn care-feed" data-action="feed" title="Feed healthy treats (+10 bond, +1 level)">
+              <button id="btn-care-feed" type="button" class="rpg-btn care-btn care-feed" data-action="feed" title="Feed healthy meal (+13 bond, max 8 per GMT+8 day)">
                 <span class="care-btn-main">🍎 Feed</span>
-                <span class="care-btn-sub">+10 Bond</span>
+                <span id="care-feed-sub" class="care-btn-sub">+13 · 8/8 left</span>
               </button>
-              <button id="btn-care-play" type="button" class="rpg-btn care-btn care-play" data-action="play" title="Play in the sunlit yard (+8 bond, +1 level)">
+              <button id="btn-care-play" type="button" class="rpg-btn care-btn care-play" data-action="play" title="Play (+8 bond, 30-min rest every 3 plays)">
                 <span class="care-btn-main">🪁 Play</span>
-                <span class="care-btn-sub">+8 Bond</span>
+                <span id="care-play-sub" class="care-btn-sub">+8 · 0/3 play</span>
               </button>
-              <button id="btn-care-bless" type="button" class="rpg-btn care-btn care-train" data-action="bless" title="Practice calm daily focus (+6 bond, +1 level)">
+              <button id="btn-care-bless" type="button" class="rpg-btn care-btn care-train" data-action="bless" title="Focus (+6 bond, 1-min cooldown)">
                 <span class="care-btn-main">🌿 Focus</span>
-                <span class="care-btn-sub">+6 Bond</span>
+                <span id="care-focus-sub" class="care-btn-sub">+6 · Ready</span>
               </button>
-              <button id="btn-care-pet" type="button" class="rpg-btn care-btn care-rest" data-action="pet" title="Gentle pats and quiet rest (+5 bond, +1 level)">
+              <button id="btn-care-pet" type="button" class="rpg-btn care-btn care-rest" data-action="pet" title="Gentle Pet (+3 bond, 5-sec bond cooldown; animations always active)">
                 <span class="care-btn-main">💛 Pet</span>
-                <span class="care-btn-sub">+5 Bond</span>
+                <span id="care-pet-sub" class="care-btn-sub">+3 · 5s bond</span>
               </button>
             </div>
 
@@ -413,7 +468,6 @@
         </div>
 
         <div id="notebook-content" class="notebook-content">
-          <!-- Tab 1: Memory Vault (Facts CRUD) -->
           <div id="tab-panel-facts" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-facts">
             <div class="facts-controls">
               <div id="fact-category-pills" class="pill-group" role="group" aria-label="Filter memories by category">
@@ -460,7 +514,6 @@
             <div id="facts-list" class="facts-list"></div>
           </div>
 
-          <!-- Tab 2: Care Logs -->
           <div id="tab-panel-logs" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-logs">
             <div class="logs-toolbar">
               <p class="logs-hint">Latest 30 care and chat entries for your active companion.</p>
@@ -495,7 +548,6 @@
       </div>
 
       <div class="studio-body">
-        <!-- Live Sunlit Preview Stage -->
         <div class="studio-preview-col">
           <div class="studio-meadow-stage">
             <div class="studio-sun-glow" aria-hidden="true"></div>
@@ -532,9 +584,7 @@
           </div>
         </div>
 
-        <!-- Exact 6-Step Studio Controls Column -->
         <div class="studio-controls-col">
-          <!-- Step 1: Choose Species + Animal Lore Card -->
           <div class="studio-section">
             <div class="studio-section-head">
               <h3>1. Choose Species (8 Lucky Animals)</h3>
@@ -542,11 +592,10 @@
             </div>
             <div id="studio-species-grid" class="species-grid"></div>
 
-            <!-- Clean Animal Lore Card right below Species Grid -->
             <div id="studio-lore-card" class="lore-card" aria-live="polite">
               <div class="lore-card-header">
                 <strong id="studio-lore-title">Calico Cat</strong>
-                <span class="lore-tag">Heritage &amp; Meaning</span>
+                <span id="studio-lore-period" class="lore-tag">🌙 Night Affinity (+25%)</span>
               </div>
               <div class="lore-item">
                 <span class="lore-label">Origin:</span>
@@ -563,7 +612,6 @@
             </div>
           </div>
 
-          <!-- Step 2: Coat / Color (6 realistic colors) -->
           <div class="studio-section">
             <div class="studio-section-head">
               <h3>2. Coat / Color</h3>
@@ -572,7 +620,6 @@
             <div id="studio-primary-options" class="swatch-grid"></div>
           </div>
 
-          <!-- Step 3: Pattern (3 realistic patterns) -->
           <div class="studio-section">
             <div class="studio-section-head">
               <h3>3. Pattern</h3>
@@ -581,7 +628,6 @@
             <div id="studio-secondary-options" class="swatch-grid"></div>
           </div>
 
-          <!-- Step 4: Lucky Accessory (5 realistic accessories) -->
           <div class="studio-section">
             <div class="studio-section-head">
               <h3>4. Lucky Accessory</h3>
@@ -590,7 +636,6 @@
             <div id="studio-tertiary-options" class="swatch-grid"></div>
           </div>
 
-          <!-- Step 5: Collar / Band Color (5 realistic lucky colors) -->
           <div class="studio-section">
             <div class="studio-section-head">
               <h3>5. Collar / Band Color</h3>
@@ -599,7 +644,6 @@
             <div id="studio-collar-options" class="swatch-grid"></div>
           </div>
 
-          <!-- Step 6: Companion Name + Suggested Names Dropdown -->
           <div class="studio-section studio-name-section">
             <div class="studio-section-head">
               <label for="studio-pet-name" class="studio-step-label">6. Companion Name</label>
@@ -620,7 +664,7 @@
 
             <label id="studio-active-wrap" class="checkbox-row">
               <input id="studio-set-active" type="checkbox" checked>
-              <span>Place immediately on the sunlit meadow as my active companion</span>
+              <span>Place immediately on the meadow as my active companion</span>
             </label>
           </div>
 
@@ -635,6 +679,33 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       GOLDEN LEVEL-UP INSIGHT MODAL
+  ========================================================== -->
+  <div id="levelup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm modal-golden">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-gold">★ LEVEL UP MILESTONE</span>
+          <h2 id="levelup-modal-title">Reached LV. 2!</h2>
+        </div>
+        <button id="btn-close-levelup" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close milestone">
+          ✕
+        </button>
+      </div>
+      <div class="confirm-body">
+        <div id="levelup-pet-preview" class="release-pet-preview"></div>
+        <p class="golden-insight-label">✨ Golden Fortune Insight</p>
+        <p id="levelup-insight-text" class="golden-insight-text"></p>
+      </div>
+      <div class="confirm-footer">
+        <button id="btn-ok-levelup" type="button" class="rpg-btn rpg-btn-gold">
+          Wonderful! ★
+        </button>
       </div>
     </div>
   </div>
@@ -669,10 +740,176 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       SET NEW PASSWORD MODAL (Supabase PASSWORD_RECOVERY Flow)
+  ========================================================== -->
+  <div id="recovery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-sky">PASSWORD RECOVERY</span>
+          <h2 id="recovery-modal-title">Set New Password</h2>
+        </div>
+        <button id="btn-close-recovery" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close password reset">
+          ✕
+        </button>
+      </div>
+      <form id="recovery-form" class="recovery-form" novalidate>
+        <div class="field-group">
+          <label for="recovery-new-password">New Password (min 6 chars)</label>
+          <input id="recovery-new-password" type="password" minlength="6" autocomplete="new-password" required>
+        </div>
+        <div class="field-group">
+          <label for="recovery-confirm-password">Confirm New Password</label>
+          <input id="recovery-confirm-password" type="password" minlength="6" autocomplete="new-password" required>
+        </div>
+        <div id="recovery-feedback" class="inline-alert hidden" role="alert"></div>
+        <div class="confirm-footer">
+          <button id="btn-cancel-recovery" type="button" class="rpg-btn rpg-btn-soft">
+            Cancel
+          </button>
+          <button id="btn-submit-recovery" type="submit" class="rpg-btn rpg-btn-gold">
+            Save New Password
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PRIVACY, PDPA & ACCOUNT DELETION MODAL (Logged In)
+  ========================================================== -->
+  <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-emerald">PRIVACY &amp; PDPA</span>
+          <h2 id="account-modal-title">Account &amp; Data Rights</h2>
+        </div>
+        <button id="btn-close-account" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close account modal">
+          ✕
+        </button>
+      </div>
+      <div class="account-modal-body">
+        <p id="account-consent-status" class="account-meta-text">
+          Consent version: v2.2-my-beta
+        </p>
+        <p class="account-meta-text">
+          Under the Malaysian Personal Data Protection Act 2010 (PDPA), you may inspect our privacy notice, export your sanctuary JSON backup, or withdraw consent and permanently erase all your sanctuary data.
+        </p>
+        <button id="btn-account-view-legal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-full">
+          Read Terms, Anti-Scam Rules &amp; PDPA Notice
+        </button>
+
+        <div class="danger-zone-box">
+          <h3>Withdraw Consent &amp; Delete All Data</h3>
+          <p>
+            Permanently deletes your profile, Lucky Coins, companions, Memory Vault notes, chat history, care logs, and posts. Type <strong>DELETE</strong> below to confirm.
+          </p>
+          <input id="delete-account-confirm-input" type="text" placeholder="Type DELETE to confirm" autocomplete="off">
+          <div id="account-delete-error" class="inline-alert alert-error hidden" role="alert"></div>
+          <button id="btn-confirm-delete-account" type="button" class="rpg-btn rpg-btn-coral rpg-btn-full">
+            Permanently Delete My Sanctuary Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       IN-APP LEGAL, ANTI-SCAM & MALAYSIAN PDPA PRIVACY NOTICE MODAL
+  ========================================================== -->
+  <div id="legal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+    <div class="rpg-panel modal-dialog modal-legal">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-gold">v2.2-my-beta · MALAYSIA PDPA NOTICE</span>
+          <h2 id="legal-modal-title">Terms of Use, Anti-Scam Rules &amp; PDPA Privacy Notice</h2>
+        </div>
+        <button id="btn-close-legal" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close legal notice">
+          ✕
+        </button>
+      </div>
+      <div class="legal-scroll-body">
+        <section class="legal-section">
+          <h3>1. Eligibility (18+ Only)</h3>
+          <p>
+            Tama-Neko: Lucky Tails Sanctuary is intended exclusively for users aged <strong>18 years and above</strong>. By checking the sign-up consent box, you confirm you meet this minimum age requirement.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h3>2. Malaysian PDPA Privacy Notice (Personal Data Protection Act 2010 — Act 709)</h3>
+          <ul>
+            <li><strong>Data Collected:</strong> Account email address, encrypted authentication credentials via Supabase Auth, display name, Lucky Coins &amp; check-in streak, adopted virtual companion appearances, Memory Vault notes you choose to store, chat logs, care logs, and your consent timestamp/version (<code>v2.2-my-beta</code>).</li>
+            <li><strong>Voluntary Networking Details:</strong> Any optional profile or networking details you later add to <code>networking_profile</code> are strictly voluntary. You are never required to share personal contact, employment, or social details to enjoy the sanctuary.</li>
+            <li><strong>Cross-Border Cloud Hosting Disclosure:</strong> To provide reliable service, your sanctuary data is processed and stored on cloud infrastructure operated by <strong>Supabase</strong>, <strong>Render</strong>, and <strong>Cloudflare</strong> located outside Malaysia. By signing up, you consent to this cross-border transfer and storage.</li>
+            <li><strong>Access, Export &amp; Withdrawal Rights:</strong> You can export a JSON copy of your sanctuary data at any time via <em>Export</em>, edit/delete individual Memory Vault notes, or permanently delete all your sanctuary data and withdraw consent via <em>Privacy → Permanently Delete My Sanctuary Data</em>.</li>
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h3>3. Community Anti-Scam &amp; Safety Rules</h3>
+          <ul>
+            <li><strong>NEVER share</strong> passwords, one-time PINs (OTPs), IC/passport numbers, bank account numbers, or credit card details with anyone in the sanctuary.</li>
+            <li><strong>NEVER transfer money</strong>, cryptocurrency, or gift cards to other users or anyone claiming to represent Tama-Neko: Lucky Tails Sanctuary.</li>
+            <li>Lucky Coins are virtual in-app points with <strong>zero real-world monetary value</strong> and cannot be bought, sold, or redeemed for cash.</li>
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h3>4. Entertainment-Only Disclaimer</h3>
+          <p>
+            All Lucky Insights, Golden Fortune Insights, and companion messages are provided strictly for <strong>entertainment, lighthearted reflection, and everyday productivity habits</strong>. They are not financial, investment, medical, legal, or professional advice, and make no supernatural or guaranteed-outcome claims.
+          </p>
+        </section>
+      </div>
+      <div class="confirm-footer">
+        <button id="btn-ok-legal" type="button" class="rpg-btn rpg-btn-gold">
+          I Understand
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       FLOATING BOTTOM-LEFT LIVE GMT+8 CLOCK & BOTTOM-RIGHT BGM WIDGET
+  ========================================================== -->
+  <div id="gmt8-clock-widget" class="floating-clock" aria-label="Live Malaysia GMT+8 time">
+    <span id="gmt8-clock-period" class="clock-period-pill">☀ Day</span>
+    <div class="clock-text-col">
+      <span id="gmt8-clock-time" class="clock-time">--:--:-- GMT+8</span>
+      <span id="gmt8-clock-date" class="clock-date">Loading GMT+8…</span>
+    </div>
+  </div>
+
+  <div id="bgm-widget" class="floating-bgm" aria-label="Background music controls">
+    <button id="btn-bgm-toggle" type="button" class="bgm-toggle-btn" title="Mute or unmute soothing BGM (starts on first click)">
+      🔇 BGM
+    </button>
+    <input
+      id="bgm-volume-slider"
+      type="range"
+      min="0"
+      max="100"
+      value="12"
+      aria-label="Background music volume"
+      title="Adjust soothing BGM volume"
+    >
+    <span id="bgm-volume-label" class="bgm-vol-label">12%</span>
+  </div>
+
+  <!-- Hidden Offscreen YouTube IFrame Player Host for Soothing BGM (Q6k9KFbv6jM) -->
+  <div id="bgm-yt-host" class="bgm-yt-host" aria-hidden="true">
+    <div id="bgm-yt-player"></div>
+  </div>
+
   <!-- Non-blocking Toast Stack -->
   <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
-  <!-- Exact Script Load Order -->
+  <!-- Supabase JS v2 Client (for Forgot Password & PASSWORD_RECOVERY) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Exact Local Script Load Order -->
   <script src="catalogClient.js"></script>
   <script src="petRenderer.js"></script>
   <script src="app.js"></script>

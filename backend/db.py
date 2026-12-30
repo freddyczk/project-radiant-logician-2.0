@@ -103,3 +103,42 @@ def check_v2_1_schema() -> bool:
     except Exception as exc:
         logger.warning("Schema v2.1 column check failed: %s", exc)
         return False
+
+
+def check_v2_2_schema() -> bool:
+    """Return True if v2.2 Phase 1 migration (`v2_profiles` + cooldown columns) is applied."""
+    if not SUPABASE_DB_URL:
+        return False
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        to_regclass('public.v2_profiles') IS NOT NULL AS has_profiles,
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_pets'
+                              AND column_name = 'daily_feed_count'
+                        ) AS has_cooldowns,
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_pets'
+                              AND column_name = 'bond_xp'
+                        ) AS has_bond_xp
+                    """
+                )
+                row = fetch_one_dict(cur)
+                return bool(
+                    row
+                    and row.get("has_profiles")
+                    and row.get("has_cooldowns")
+                    and row.get("has_bond_xp")
+                )
+    except Exception as exc:
+        logger.warning("Schema v2.2 check failed: %s", exc)
+        return False

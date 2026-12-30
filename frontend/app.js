@@ -1,15 +1,16 @@
 /**
- * Tama-Neko — Radiant Sanctuary Frontend Controller (v2.1)
+ * Tama-Neko: Lucky Tails Sanctuary — Frontend Controller (v2.2 Phase 1)
  *
- * Connects directly to http://127.0.0.1:8000 for:
- * - Sanctuary health & 3,600-combination realistic lucky pet catalog
- * - Supabase Auth (signup / login / JWT logout / 401 handling)
- * - My Sanctuary Companions CRUD (6-step adopt, customize, care, rename, favorite, release)
- * - Talk to Your Lucky Pet (realistic animal sounds + Rare Lucky Insights up to Level 88)
- * - Memory Vault Facts CRUD + Care Logs + Sanctuary JSON Export
+ * Connects to http://127.0.0.1:8000 for:
+ * - Sanctuary health, 3,600-combo realistic lucky pet catalog & GMT+8 Day/Night affinity
+ * - Supabase Auth (Sign-Up with mandatory 18+ Malaysian PDPA consent, Login,
+ *   Forgot Password via resetPasswordForEmail, PASSWORD_RECOVERY modal)
+ * - Lucky Coins economy (`GET /profile`, `POST /profile/checkin`, `DELETE /profile/account`)
+ * - Server-validated Care Cooldowns & 80-bond Level-Up Golden Fortune Insights
+ * - Live GMT+8 Clock, Fortune Day/Night Theme + Preview Toggle, and Soothing YouTube BGM
  */
 
-(function initTamaNekoApp() {
+(function initLuckyTailsApp() {
   "use strict";
 
   const API_BASE =
@@ -17,15 +18,24 @@
     ? "http://127.0.0.1:8000"
     : "https://tama-neko-2.onrender.com";
   const TOKEN_KEY = "tn2_token";
+  const BGM_VIDEO_ID = "Q6k9KFbv6jM";
+  const BGM_DEFAULT_VOLUME = 12;
+  const CONSENT_VERSION = "v2.2-my-beta";
   const FACT_CATEGORIES = ["Hobby", "Job", "Family", "Habit", "Goal", "Personal"];
 
   const state = {
     authMode: "login", // "login" | "signup"
+    supabaseClient: null,
+    recoveryAccessToken: null,
+    profile: null,
+    checkedInToday: false,
+    nextCheckinReward: 8,
     pets: [],
-    allOwnedCombos: new Map(), // combo_id -> { id, name }
+    allOwnedCombos: new Map(),
     collectedCount: 0,
     activePetId: null,
     activePet: null,
+    cooldownsSyncedAtMs: 0,
     messages: [],
     luckyInsightMessageIds: new Set(),
     facts: [],
@@ -33,13 +43,23 @@
     factCategory: "",
     factSearch: "",
     editingFactId: null,
-    activeTab: "facts", // "facts" | "logs"
+    activeTab: "facts",
     notebookOpen: true,
     clearChatArmed: false,
     clearChatTimer: null,
     isSendingChat: false,
+    realGmt8Period: "day",
+    themePreview: null, // null (auto GMT+8) | "day" | "night"
+    bgm: {
+      player: null,
+      ready: false,
+      userInteracted: false,
+      muted: false,
+      playing: false,
+      volume: BGM_DEFAULT_VOLUME,
+    },
     studio: {
-      mode: "adopt", // "adopt" | "edit"
+      mode: "adopt",
       editingPetId: null,
       species: "cat",
       trait_primary: "ivory_cream",
@@ -49,36 +69,48 @@
     },
   };
 
-  // Cached DOM references (every ID strictly matches frontend/index.html)
   const el = {};
 
   function cacheDomElements() {
     const ids = [
-      // Header
+      // Top Bar
       "header-active-pill",
       "header-active-name",
       "header-active-combo",
+      "btn-preview-day-night",
+      "preview-daynight-icon",
+      "preview-daynight-text",
       "api-status-badge",
       "api-status-dot",
       "api-status-text",
       "header-auth-actions",
+      "header-coins-pill",
+      "header-coins-count",
+      "btn-daily-checkin",
       "btn-open-adopt",
       "btn-export-sanctuary",
+      "btn-open-account-modal",
       "btn-logout",
-      // Auth
+      // Auth & PDPA Consent
       "auth-view",
       "auth-tab-login",
       "auth-tab-signup",
       "auth-form",
       "auth-email",
       "auth-password",
+      "btn-forgot-password",
       "btn-toggle-password",
+      "signup-consent-wrap",
+      "auth-consent-checkbox",
+      "btn-open-legal-modal",
+      "btn-footer-legal-modal",
       "auth-feedback",
       "btn-auth-submit",
       "auth-api-note",
-      // Main App & My Sanctuary Companions
+      // Main App & Companions Strip
       "app-view",
       "collection-progress-badge",
+      "header-streak-badge",
       "sanctuary-search",
       "sanctuary-species-filter",
       "sanctuary-sort",
@@ -87,7 +119,7 @@
       "sanctuary-empty",
       "sanctuary-empty-text",
       "btn-empty-adopt",
-      // Active Companion Habitat & Stat Card
+      // Active Companion Habitat & HUD
       "no-pet-stage",
       "btn-stage-adopt",
       "active-pet-content",
@@ -96,6 +128,7 @@
       "pet-code-badge",
       "pet-insight-odds",
       "pet-mood-badge",
+      "pet-daynight-badge",
       "pet-low-bond-note",
       "pet-joy-burst",
       "btn-toggle-favorite",
@@ -108,15 +141,20 @@
       "pet-affinity-track",
       "pet-affinity-bar",
       "pet-fortune-level",
+      "pet-level-xp-text",
       "pet-meta-counts",
       "btn-care-feed",
+      "care-feed-sub",
       "btn-care-pet",
+      "care-pet-sub",
       "btn-care-play",
+      "care-play-sub",
       "btn-care-bless",
+      "care-focus-sub",
       "btn-customize-pet",
       "btn-release-pet",
       "pet-panel-error",
-      // Talk to Your Lucky Pet Dialogue Box
+      // Talk to Your Lucky Pet
       "chat-pet-name",
       "btn-clear-chat",
       "chat-error",
@@ -126,7 +164,7 @@
       "chat-form",
       "chat-input",
       "btn-chat-send",
-      // Collapsible Sanctuary Notebook
+      // Collapsible Notebook
       "tab-btn-facts",
       "facts-count-badge",
       "tab-btn-logs",
@@ -162,6 +200,7 @@
       "studio-species-grid",
       "studio-lore-card",
       "studio-lore-title",
+      "studio-lore-period",
       "studio-lore-origin",
       "studio-lore-story",
       "studio-lore-modern",
@@ -176,6 +215,13 @@
       "studio-error",
       "btn-cancel-studio",
       "btn-submit-studio",
+      // Golden Level-Up Modal
+      "levelup-modal",
+      "levelup-modal-title",
+      "btn-close-levelup",
+      "levelup-pet-preview",
+      "levelup-insight-text",
+      "btn-ok-levelup",
       // Confirm Release Modal
       "confirm-release-modal",
       "btn-close-release",
@@ -184,7 +230,36 @@
       "release-error",
       "btn-cancel-release",
       "btn-confirm-release",
-      // Toasts
+      // Recovery Modal
+      "recovery-modal",
+      "btn-close-recovery",
+      "recovery-form",
+      "recovery-new-password",
+      "recovery-confirm-password",
+      "recovery-feedback",
+      "btn-cancel-recovery",
+      "btn-submit-recovery",
+      // Account & PDPA Deletion Modal
+      "account-modal",
+      "btn-close-account",
+      "account-consent-status",
+      "btn-account-view-legal",
+      "delete-account-confirm-input",
+      "account-delete-error",
+      "btn-confirm-delete-account",
+      // Legal & PDPA Modal
+      "legal-modal",
+      "btn-close-legal",
+      "btn-ok-legal",
+      // Floating Clock & BGM Controls + Toasts
+      "gmt8-clock-widget",
+      "gmt8-clock-period",
+      "gmt8-clock-time",
+      "gmt8-clock-date",
+      "bgm-widget",
+      "btn-bgm-toggle",
+      "bgm-volume-slider",
+      "bgm-volume-label",
       "toast-stack",
     ];
 
@@ -194,9 +269,9 @@
   }
 
   // ==========================================================================
-  // Utility Helpers (Toasts, Alerts, Mood, Joy Bounce, Formatting)
+  // Utility Helpers
   // ==========================================================================
-  function showToast(message, type = "info", durationMs = 3800) {
+  function showToast(message, type = "info", durationMs = 4000) {
     const toast = document.createElement("div");
     toast.className = `toast toast-${type}`;
     toast.textContent = message;
@@ -240,6 +315,16 @@
       hour: "2-digit",
       minute: "2-digit",
     });
+  }
+
+  function formatShortCountdown(seconds) {
+    const s = Math.max(0, Math.ceil(Number(seconds || 0)));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${m}m ${String(rem).padStart(2, "0")}s`;
+    }
+    return `${s}s`;
   }
 
   function getPetLevel(pet) {
@@ -301,6 +386,236 @@
   }
 
   // ==========================================================================
+  // Live GMT+8 Clock + Automatic Fortune Day/Night + Sun/Moon Preview Toggle
+  // ==========================================================================
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function getGmt8ClockParts() {
+    const gmt8 = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const hours24 = gmt8.getUTCHours();
+    const mins = gmt8.getUTCMinutes();
+    const secs = gmt8.getUTCSeconds();
+    const minsOfDay = hours24 * 60 + mins;
+    // Day: 06:30 (390) to 18:59 (1139); Night: 19:00 to 06:29
+    const period = minsOfDay >= 390 && minsOfDay < 1140 ? "day" : "night";
+
+    const ampm = hours24 >= 12 ? "PM" : "AM";
+    const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+    const timeStr = `${String(hours12).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")} ${ampm} GMT+8`;
+    const dateStr = `${WEEKDAYS[gmt8.getUTCDay()]}, ${gmt8.getUTCDate()} ${MONTHS[gmt8.getUTCMonth()]} ${gmt8.getUTCFullYear()}`;
+
+    return { period, timeStr, dateStr };
+  }
+
+  function applyDayNightTheme() {
+    const effective = state.themePreview || state.realGmt8Period;
+    const isNight = effective === "night";
+    document.body.classList.toggle("theme-night", isNight);
+
+    // Update top-bar Preview Day/Night button
+    const isPreviewing = state.themePreview !== null;
+    el["btn-preview-day-night"].classList.toggle("preview-active", isPreviewing);
+    if (isPreviewing) {
+      el["preview-daynight-icon"].textContent = isNight ? "🌙" : "☀";
+      el["preview-daynight-text"].textContent = isNight ? "Night Preview · Reset" : "Day Preview · Reset";
+    } else {
+      el["preview-daynight-icon"].textContent = isNight ? "☀" : "🌙";
+      el["preview-daynight-text"].textContent = isNight ? "Preview Day" : "Preview Night";
+    }
+
+    // Update bottom-left clock period pill
+    const pill = el["gmt8-clock-period"];
+    pill.classList.toggle("is-night", state.realGmt8Period === "night");
+    pill.textContent = state.realGmt8Period === "night" ? "🌙 Night" : "☀ Day";
+  }
+
+  function toggleDayNightPreview() {
+    if (state.themePreview !== null) {
+      state.themePreview = null;
+      showToast("Returned to live GMT+8 Fortune Day/Night theme.", "info", 2400);
+    } else {
+      state.themePreview = state.realGmt8Period === "day" ? "night" : "day";
+      showToast(
+        `Previewing Fortune ${state.themePreview === "night" ? "Night" : "Day"} (visual only — odds use real GMT+8).`,
+        "info",
+        3000
+      );
+    }
+    applyDayNightTheme();
+  }
+
+  function updateClockAndCooldownsTick() {
+    const parts = getGmt8ClockParts();
+    const periodChanged = parts.period !== state.realGmt8Period;
+    state.realGmt8Period = parts.period;
+
+    el["gmt8-clock-time"].textContent = parts.timeStr;
+    el["gmt8-clock-date"].textContent = parts.dateStr;
+
+    if (periodChanged) {
+      applyDayNightTheme();
+      if (state.activePet) renderActivePetPanel();
+    } else {
+      const pill = el["gmt8-clock-period"];
+      pill.classList.toggle("is-night", state.realGmt8Period === "night");
+      pill.textContent = state.realGmt8Period === "night" ? "🌙 Night" : "☀ Day";
+    }
+
+    if (state.activePet && state.activePet.care_status) {
+      renderCareButtonLabels();
+    }
+  }
+
+  function startGmt8Clock() {
+    updateClockAndCooldownsTick();
+    applyDayNightTheme();
+    window.setInterval(updateClockAndCooldownsTick, 1000);
+  }
+
+  // ==========================================================================
+  // Soothing BGM via YouTube IFrame Player API (Q6k9KFbv6jM @ 12% Volume)
+  // ==========================================================================
+  function updateBgmUi() {
+    const { muted, playing, volume } = state.bgm;
+    el["bgm-volume-slider"].value = String(volume);
+    el["bgm-volume-label"].textContent = `${volume}%`;
+    if (muted || volume === 0) {
+      el["btn-bgm-toggle"].textContent = "🔇 Muted";
+    } else if (playing) {
+      el["btn-bgm-toggle"].textContent = "🔊 BGM";
+    } else {
+      el["btn-bgm-toggle"].textContent = "🎵 BGM";
+    }
+  }
+
+  function tryStartBgmPlayback() {
+    const { player, ready, muted, volume } = state.bgm;
+    if (!ready || !player) return;
+    try {
+      player.setVolume(volume);
+      if (muted || volume === 0) {
+        player.mute();
+      } else {
+        player.unMute();
+        player.playVideo();
+        state.bgm.playing = true;
+      }
+      updateBgmUi();
+    } catch (_) {
+      // Browser autoplay gate will allow on next user click.
+    }
+  }
+
+  function initYouTubeBgm() {
+    updateBgmUi();
+
+    const onFirstGesture = () => {
+      if (state.bgm.userInteracted) return;
+      state.bgm.userInteracted = true;
+      tryStartBgmPlayback();
+    };
+    document.addEventListener("pointerdown", onFirstGesture, { once: true });
+    document.addEventListener("keydown", onFirstGesture, { once: true });
+
+    window.onYouTubeIframeAPIReady = () => {
+      if (!window.YT || !window.YT.Player) return;
+      state.bgm.player = new window.YT.Player("bgm-yt-player", {
+        height: "1",
+        width: "1",
+        videoId: BGM_VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          loop: 1,
+          playlist: BGM_VIDEO_ID,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+        },
+        events: {
+          onReady: (event) => {
+            state.bgm.ready = true;
+            try {
+              event.target.setVolume(state.bgm.volume);
+            } catch (_) {
+              // Ignore player volume error.
+            }
+            if (state.bgm.userInteracted && !state.bgm.muted) {
+              tryStartBgmPlayback();
+            }
+          },
+          onStateChange: (event) => {
+            if (!window.YT || !window.YT.PlayerState) return;
+            if (event.data === window.YT.PlayerState.ENDED && !state.bgm.muted) {
+              try {
+                event.target.playVideo();
+              } catch (_) {
+                // Ignore replay error.
+              }
+            }
+            state.bgm.playing = event.data === window.YT.PlayerState.PLAYING;
+            updateBgmUi();
+          },
+        },
+      });
+    };
+
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      tag.async = true;
+      document.head.appendChild(tag);
+    }
+  }
+
+  function handleBgmMuteToggle() {
+    state.bgm.userInteracted = true;
+    state.bgm.muted = !state.bgm.muted;
+    if (state.bgm.ready && state.bgm.player) {
+      try {
+        if (state.bgm.muted) {
+          state.bgm.player.mute();
+          state.bgm.playing = false;
+        } else {
+          if (state.bgm.volume === 0) state.bgm.volume = BGM_DEFAULT_VOLUME;
+          state.bgm.player.setVolume(state.bgm.volume);
+          state.bgm.player.unMute();
+          state.bgm.player.playVideo();
+          state.bgm.playing = true;
+        }
+      } catch (_) {
+        // Ignore player errors.
+      }
+    }
+    updateBgmUi();
+  }
+
+  function handleBgmVolumeChange() {
+    const vol = Math.max(0, Math.min(100, Number(el["bgm-volume-slider"].value || 0)));
+    state.bgm.userInteracted = true;
+    state.bgm.volume = vol;
+    state.bgm.muted = vol === 0;
+    if (state.bgm.ready && state.bgm.player) {
+      try {
+        state.bgm.player.setVolume(vol);
+        if (vol === 0) {
+          state.bgm.player.mute();
+          state.bgm.playing = false;
+        } else {
+          state.bgm.player.unMute();
+          state.bgm.player.playVideo();
+          state.bgm.playing = true;
+        }
+      } catch (_) {
+        // Ignore player errors.
+      }
+    }
+    updateBgmUi();
+  }
+
+  // ==========================================================================
   // API Fetch Layer (Bearer Token + Graceful 401 Redirect)
   // ==========================================================================
   function getToken() {
@@ -316,10 +631,12 @@
   }
 
   async function apiFetch(path, options = {}) {
-    const { method = "GET", body = undefined, skipAuth = false } = options;
+    const { method = "GET", body = undefined, skipAuth = false, overrideToken = null } = options;
     const headers = { Accept: "application/json" };
 
-    if (!skipAuth) {
+    if (overrideToken) {
+      headers.Authorization = `Bearer ${overrideToken}`;
+    } else if (!skipAuth) {
       const token = getToken();
       if (token) {
         headers.Authorization = `Bearer ${token}`;
@@ -353,7 +670,7 @@
       }
     }
 
-    if (response.status === 401 && !skipAuth) {
+    if (response.status === 401 && !skipAuth && !overrideToken) {
       handleUnauthorizedSession();
       const authErr = new Error(
         extractErrorMessage(data, "Session expired. Please log in again.")
@@ -383,6 +700,8 @@
   }
 
   function resetAppState() {
+    state.profile = null;
+    state.checkedInToday = false;
     state.pets = [];
     state.allOwnedCombos = new Map();
     state.collectedCount = 0;
@@ -394,6 +713,152 @@
     state.logs = [];
     state.editingFactId = null;
     disarmClearChat();
+  }
+
+  // ==========================================================================
+  // Supabase Browser Client Setup (Forgot Password & PASSWORD_RECOVERY)
+  // ==========================================================================
+  async function initSupabaseBrowserClient() {
+    // Check hash immediately for Supabase recovery redirect fallback
+    checkHashForPasswordRecovery();
+
+    try {
+      const cfg = await apiFetch("/auth/public-config", { skipAuth: true });
+      if (
+        cfg &&
+        cfg.supabase_url &&
+        cfg.supabase_publishable_key &&
+        window.supabase &&
+        typeof window.supabase.createClient === "function"
+      ) {
+        state.supabaseClient = window.supabase.createClient(
+          cfg.supabase_url,
+          cfg.supabase_publishable_key
+        );
+
+        state.supabaseClient.auth.onAuthStateChange((event, session) => {
+          if (event === "PASSWORD_RECOVERY") {
+            state.recoveryAccessToken = (session && session.access_token) || null;
+            openRecoveryModal();
+          }
+        });
+      }
+    } catch (_) {
+      // Backend /auth/forgot-password and /auth/update-password provide clean fallback.
+    }
+  }
+
+  function checkHashForPasswordRecovery() {
+    const hash = window.location.hash || "";
+    if (!hash.includes("type=recovery")) return;
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const accessToken = params.get("access_token");
+    if (accessToken) {
+      state.recoveryAccessToken = accessToken;
+      openRecoveryModal();
+    }
+  }
+
+  async function handleForgotPasswordClick() {
+    hideInlineAlert(el["auth-feedback"]);
+    const email = el["auth-email"].value.trim().toLowerCase();
+    if (!email || !email.includes("@") || !email.includes(".")) {
+      showInlineAlert(
+        el["auth-feedback"],
+        "Enter your email address in the box above first, then click Forgot Password?."
+      );
+      el["auth-email"].focus();
+      return;
+    }
+
+    el["btn-forgot-password"].disabled = true;
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+
+    try {
+      if (state.supabaseClient && state.supabaseClient.auth) {
+        const { error } = await state.supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo,
+        });
+        if (error) throw new Error(error.message || "Could not send password reset email.");
+      } else {
+        await apiFetch("/auth/forgot-password", {
+          method: "POST",
+          body: { email, redirect_to: redirectTo },
+          skipAuth: true,
+        });
+      }
+
+      showInlineAlert(
+        el["auth-feedback"],
+        `Recovery link sent to ${email}. Open the email link to set a new password right here.`,
+        "success"
+      );
+      showToast("Password recovery email sent!", "success");
+    } catch (err) {
+      showInlineAlert(el["auth-feedback"], err.message || "Password reset request failed.");
+    } finally {
+      el["btn-forgot-password"].disabled = false;
+    }
+  }
+
+  function openRecoveryModal() {
+    hideInlineAlert(el["recovery-feedback"]);
+    el["recovery-new-password"].value = "";
+    el["recovery-confirm-password"].value = "";
+    el["recovery-modal"].classList.remove("hidden");
+    el["recovery-new-password"].focus();
+  }
+
+  function closeRecoveryModal() {
+    el["recovery-modal"].classList.add("hidden");
+    hideInlineAlert(el["recovery-feedback"]);
+  }
+
+  async function handleRecoverySubmit(event) {
+    event.preventDefault();
+    hideInlineAlert(el["recovery-feedback"]);
+
+    const pw = el["recovery-new-password"].value;
+    const confirmPw = el["recovery-confirm-password"].value;
+    if (pw.length < 6) {
+      showInlineAlert(el["recovery-feedback"], "New password must be at least 6 characters.");
+      return;
+    }
+    if (pw !== confirmPw) {
+      showInlineAlert(el["recovery-feedback"], "Passwords do not match.");
+      return;
+    }
+
+    el["btn-submit-recovery"].disabled = true;
+    try {
+      if (state.supabaseClient && state.supabaseClient.auth) {
+        const { data, error } = await state.supabaseClient.auth.updateUser({ password: pw });
+        if (error) throw new Error(error.message || "Could not update password.");
+        if (data && data.user && state.recoveryAccessToken) {
+          setToken(state.recoveryAccessToken);
+        }
+      } else if (state.recoveryAccessToken) {
+        await apiFetch("/auth/update-password", {
+          method: "POST",
+          body: { new_password: pw },
+          overrideToken: state.recoveryAccessToken,
+        });
+      } else {
+        throw new Error("Recovery session expired. Request a new password reset link.");
+      }
+
+      // Clean recovery hash from address bar
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      state.recoveryAccessToken = null;
+      closeRecoveryModal();
+      showToast("Password updated! You can now log in with your new password.", "success", 5000);
+    } catch (err) {
+      showInlineAlert(el["recovery-feedback"], err.message || "Could not save new password.");
+    } finally {
+      el["btn-submit-recovery"].disabled = false;
+    }
   }
 
   // ==========================================================================
@@ -451,6 +916,125 @@
   }
 
   // ==========================================================================
+  // Profile Economy, Daily Check-In (GMT+8) & PDPA Account Deletion
+  // ==========================================================================
+  async function loadProfile() {
+    try {
+      const data = await apiFetch("/profile");
+      state.profile = data.profile || null;
+      state.checkedInToday = Boolean(data.checked_in_today);
+      state.nextCheckinReward = Number(data.next_checkin_reward || 8);
+      renderProfileBar();
+    } catch (err) {
+      if (!err.handledAuth) {
+        showToast(err.message || "Could not load profile economy.", "error");
+      }
+    }
+  }
+
+  function renderProfileBar() {
+    const prof = state.profile;
+    const coins = prof ? Number(prof.lucky_coins ?? 88) : 88;
+    const streak = prof ? Number(prof.checkin_streak ?? 0) : 0;
+
+    el["header-coins-count"].textContent = coins.toLocaleString();
+    el["header-streak-badge"].textContent = `Streak: ${streak}d`;
+
+    const btn = el["btn-daily-checkin"];
+    if (state.checkedInToday) {
+      btn.disabled = true;
+      btn.textContent = `✓ Checked In (${streak}d)`;
+      btn.className = "rpg-btn rpg-btn-soft rpg-btn-sm";
+    } else {
+      btn.disabled = false;
+      btn.textContent =
+        state.nextCheckinReward > 8
+          ? `🎁 Day 7 Bonus (+${state.nextCheckinReward})`
+          : `🎁 Check In (+${state.nextCheckinReward})`;
+      btn.className = "rpg-btn rpg-btn-emerald rpg-btn-sm";
+    }
+
+    if (prof) {
+      const consentDate = prof.consent_accepted_at
+        ? formatTimestamp(prof.consent_accepted_at)
+        : "Provisioned from v2.1";
+      el["account-consent-status"].textContent =
+        `Consent version: ${prof.consent_version || CONSENT_VERSION} · Recorded: ${consentDate}`;
+    }
+  }
+
+  async function handleDailyCheckin() {
+    el["btn-daily-checkin"].disabled = true;
+    try {
+      const data = await apiFetch("/profile/checkin", { method: "POST" });
+      state.profile = data.profile || state.profile;
+      state.checkedInToday = true;
+      state.nextCheckinReward = Number(data.next_checkin_reward || 8);
+      renderProfileBar();
+      showToast(data.message || `Claimed +${data.coins_earned} Lucky Coins!`, "success", 4600);
+    } catch (err) {
+      if (!err.handledAuth) {
+        showToast(err.message || "Daily check-in unavailable right now.", "info");
+        await loadProfile();
+      }
+    }
+  }
+
+  function openAccountModal() {
+    hideInlineAlert(el["account-delete-error"]);
+    el["delete-account-confirm-input"].value = "";
+    el["account-modal"].classList.remove("hidden");
+  }
+
+  function closeAccountModal() {
+    el["account-modal"].classList.add("hidden");
+    hideInlineAlert(el["account-delete-error"]);
+  }
+
+  async function handleDeleteAccountConfirm() {
+    hideInlineAlert(el["account-delete-error"]);
+    const typed = el["delete-account-confirm-input"].value.trim();
+    if (typed !== "DELETE") {
+      showInlineAlert(
+        el["account-delete-error"],
+        'Please type "DELETE" in capital letters to permanently erase your sanctuary data.'
+      );
+      return;
+    }
+
+    el["btn-confirm-delete-account"].disabled = true;
+    try {
+      const data = await apiFetch("/profile/account", { method: "DELETE" });
+      closeAccountModal();
+      setToken("");
+      resetAppState();
+      switchToAuthView();
+      showToast(
+        data.message || "Your sanctuary profile and data have been permanently deleted.",
+        "info",
+        6000
+      );
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(
+          el["account-delete-error"],
+          err.message || "Could not delete account data."
+        );
+      }
+    } finally {
+      el["btn-confirm-delete-account"].disabled = false;
+    }
+  }
+
+  function openLegalModal() {
+    el["legal-modal"].classList.remove("hidden");
+  }
+
+  function closeLegalModal() {
+    el["legal-modal"].classList.add("hidden");
+  }
+
+  // ==========================================================================
   // View Switching & Auth Flows
   // ==========================================================================
   function switchToAuthView() {
@@ -460,6 +1044,8 @@
     el["header-active-pill"].classList.add("hidden");
     closeStudioModal();
     closeReleaseModal();
+    closeAccountModal();
+    closeLevelupModal();
   }
 
   function switchToAppView() {
@@ -475,7 +1061,15 @@
     el["auth-tab-login"].setAttribute("aria-selected", String(isLogin));
     el["auth-tab-signup"].classList.toggle("active", !isLogin);
     el["auth-tab-signup"].setAttribute("aria-selected", String(!isLogin));
-    el["btn-auth-submit"].textContent = isLogin ? "Enter Sanctuary ▶" : "Create Account ★";
+
+    el["signup-consent-wrap"].classList.toggle("hidden", isLogin);
+    el["btn-forgot-password"].classList.toggle("hidden", !isLogin);
+    // Keep mandatory consent checkbox strictly UNCHECKED by default on Sign-Up!
+    el["auth-consent-checkbox"].checked = false;
+
+    el["btn-auth-submit"].textContent = isLogin
+      ? "Enter Lucky Tails Sanctuary ▶"
+      : "Create Account (18+) ★";
     el["auth-password"].setAttribute(
       "autocomplete",
       isLogin ? "current-password" : "new-password"
@@ -501,7 +1095,26 @@
       return;
     }
 
+    if (state.authMode === "signup" && !el["auth-consent-checkbox"].checked) {
+      showInlineAlert(
+        el["auth-feedback"],
+        "Please tick the mandatory 18+ confirmation, Anti-Scam Rules, and Malaysian PDPA Privacy Notice checkbox to sign up."
+      );
+      el["auth-consent-checkbox"].focus();
+      return;
+    }
+
     const endpoint = state.authMode === "login" ? "/auth/login" : "/auth/signup";
+    const payload =
+      state.authMode === "signup"
+        ? {
+            email,
+            password,
+            consent_accepted: true,
+            consent_version: CONSENT_VERSION,
+          }
+        : { email, password };
+
     el["btn-auth-submit"].disabled = true;
     el["btn-auth-submit"].textContent =
       state.authMode === "login" ? "Signing in…" : "Creating account…";
@@ -509,14 +1122,14 @@
     try {
       const data = await apiFetch(endpoint, {
         method: "POST",
-        body: { email, password },
+        body: payload,
         skipAuth: true,
       });
 
       if (data && data.access_token) {
         setToken(data.access_token);
         el["auth-password"].value = "";
-        showToast("Welcome back to Tama-Neko Radiant Sanctuary!", "success");
+        showToast("Welcome to Tama-Neko: Lucky Tails Sanctuary!", "success");
         await enterAuthenticatedApp();
       } else if (data && data.needs_email_confirmation) {
         showInlineAlert(
@@ -540,18 +1153,18 @@
     setToken("");
     resetAppState();
     switchToAuthView();
-    showToast("Signed out of your sanctuary.", "info");
+    showToast("Signed out of Lucky Tails Sanctuary.", "info");
   }
 
   async function enterAuthenticatedApp() {
     switchToAppView();
-    await ensureCatalogLoaded();
+    await Promise.all([ensureCatalogLoaded(), loadProfile()]);
     await refreshOwnedComboIndex();
     await loadSanctuaryPets({ autoSelectActive: true });
   }
 
   // ==========================================================================
-  // My Sanctuary Companions Strip (Circular Portraits, Search, Filter, Sort)
+  // My Sanctuary Companions Strip
   // ==========================================================================
   async function refreshOwnedComboIndex() {
     try {
@@ -564,7 +1177,7 @@
       state.collectedCount = Number(data.collected_unique_combos ?? map.size);
       updateCollectionBadge();
     } catch (_) {
-      // Errors surfaced by main loader.
+      // Main loader handles errors.
     }
   }
 
@@ -700,7 +1313,6 @@
       container.appendChild(slot);
     });
 
-    // Quick "+" slot to open the 6-Step Adoption Studio
     const addSlot = document.createElement("button");
     addSlot.type = "button";
     addSlot.className = "companion-slot companion-slot-add";
@@ -754,6 +1366,7 @@
       ]);
 
       state.activePet = detail;
+      state.cooldownsSyncedAtMs = Date.now();
       state.messages = ((msgData && msgData.messages) || []).map((msg) => ({
         ...msg,
         is_lucky_insight:
@@ -775,7 +1388,7 @@
   }
 
   // ==========================================================================
-  // Active Companion Habitat & Stat Card Rendering
+  // Active Companion Habitat, Cooldown Labels & Golden Level-Up Modal
   // ==========================================================================
   function renderActivePetEmpty() {
     el["no-pet-stage"].classList.remove("hidden");
@@ -791,13 +1404,38 @@
     const emptyChat = document.createElement("div");
     emptyChat.className = "dialogue-empty";
     emptyChat.textContent =
-      "Adopt a lucky companion from the Studio to welcome them to the sunlit meadow!";
+      "Adopt a lucky companion from the Studio to welcome them to Lucky Tails Sanctuary!";
     el["chat-messages"].appendChild(emptyChat);
 
     state.facts = [];
     state.logs = [];
     renderFactsList();
     renderCareLogs();
+  }
+
+  function renderCareButtonLabels() {
+    const pet = state.activePet;
+    if (!pet) return;
+    const cs = pet.care_status || {};
+    const elapsedSec = Math.floor((Date.now() - state.cooldownsSyncedAtMs) / 1000);
+
+    const feedsLeft = Number(cs.feeds_remaining ?? 8);
+    const feedMax = Number(cs.daily_feed_max ?? 8);
+    el["care-feed-sub"].textContent =
+      feedsLeft > 0 ? `+13 · ${feedsLeft}/${feedMax} left` : `Full (0/${feedMax} today)`;
+
+    const playRest = Math.max(0, Number(cs.play_rest_remaining_seconds || 0) - elapsedSec);
+    const playBurst = Number(cs.play_burst_count || 0);
+    el["care-play-sub"].textContent =
+      playRest > 0 ? `Rest ${formatShortCountdown(playRest)}` : `+8 · ${playBurst}/3 play`;
+
+    const focusCd = Math.max(0, Number(cs.focus_cooldown_remaining_seconds || 0) - elapsedSec);
+    el["care-focus-sub"].textContent =
+      focusCd > 0 ? `Wait ${formatShortCountdown(focusCd)}` : "+6 · Ready";
+
+    const petCd = Math.max(0, Number(cs.pet_cooldown_remaining_seconds || 0) - elapsedSec);
+    el["care-pet-sub"].textContent =
+      petCd > 0 ? `Pat OK (${petCd}s)` : "+3 · Ready";
   }
 
   function renderActivePetPanel() {
@@ -814,12 +1452,10 @@
     const affinity = Math.max(0, Math.min(100, Number(pet.affinity ?? 50)));
     const collar = pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR;
 
-    // Header active companion pill
     el["header-active-pill"].classList.remove("hidden");
     el["header-active-name"].textContent = pet.name;
     el["header-active-combo"].textContent = `${window.TamaCatalog.formatComboId(pet.combo_id)} · LV.${level}`;
 
-    // Species & combination badges
     const spInfo = window.TamaCatalog.getSpeciesInfo(pet.species);
     const spLabel = (pet.labels && pet.labels.species) || (spInfo && spInfo.name) || pet.species;
     el["pet-species-tier-badge"].textContent = spLabel;
@@ -829,12 +1465,10 @@
       `${window.TamaCatalog.formatComboId(pet.combo_id)} / ${window.TamaCatalog.TOTAL_COMBINATIONS.toLocaleString()}`;
     el["pet-code-badge"].textContent = pet.appearance_code;
 
-    // Favorite toggle button
     el["btn-toggle-favorite"].textContent = pet.is_favorite ? "★" : "☆";
     el["btn-toggle-favorite"].classList.toggle("is-favorite", Boolean(pet.is_favorite));
     el["btn-toggle-favorite"].setAttribute("aria-pressed", String(Boolean(pet.is_favorite)));
 
-    // Smooth kawaii SVG on sunlit meadow pedestal
     el["pet-svg-stage"].innerHTML = window.renderPetSVG(
       pet.species,
       pet.trait_primary,
@@ -851,30 +1485,57 @@
 
     el["pet-rename-input"].value = pet.name;
 
-    // Level (LV. X / 88) & Lucky Insight Odds (1/8 -> 1/3)
-    const computedOdds = window.TamaCatalog.computeInsightOdds(level, affinity);
+    // Level (LV. X / 88), Odds & GMT+8 Day/Night Affinity
+    const computedOdds = window.TamaCatalog.computeInsightOdds(level, affinity, pet.species);
     const oddsLabel = pet.insight_chance_label || computedOdds.label;
     const lowBond =
       typeof pet.care_penalty_active === "boolean"
         ? pet.care_penalty_active
         : computedOdds.carePenaltyActive;
+    const speciesPeriod = pet.species_active_period || computedOdds.speciesPeriod || "day";
+    const dayNightBonus =
+      typeof pet.day_night_bonus_active === "boolean"
+        ? pet.day_night_bonus_active
+        : computedOdds.dayNightBonus;
 
     el["pet-fortune-level"].textContent = `LV. ${level} / ${window.TamaCatalog.MAX_PET_LEVEL}`;
     el["pet-insight-odds"].textContent = `Insight Odds: ${oddsLabel}`;
     el["pet-mood-badge"].textContent = getMoodLabel(affinity);
+
+    const dnBadge = el["pet-daynight-badge"];
+    dnBadge.classList.toggle("bonus-active", Boolean(dayNightBonus));
+    if (speciesPeriod === "night") {
+      dnBadge.textContent = dayNightBonus
+        ? "🌙 Night Bonus (+25% Active!)"
+        : "🌙 Night Pet (19:00–06:29)";
+    } else {
+      dnBadge.textContent = dayNightBonus
+        ? "☀ Day Bonus (+25% Active!)"
+        : "☀ Day Pet (06:30–18:59)";
+    }
+
     el["pet-low-bond-note"].classList.toggle("hidden", !lowBond);
 
-    // Bond gauge
+    // Bond & 80-bond Level Progress
     el["pet-affinity-text"].textContent = `${affinity} / 100`;
     el["pet-affinity-bar"].style.width = `${affinity}%`;
     el["pet-affinity-track"].setAttribute("aria-valuenow", String(affinity));
+
+    const cs = pet.care_status || {};
+    const bondProg = Number(cs.bond_progress || 0);
+    const bondMax = Number(cs.bond_per_level || 80);
+    el["pet-level-xp-text"].textContent =
+      level >= window.TamaCatalog.MAX_PET_LEVEL
+        ? "Max Level Reached ★"
+        : `Next LV: ${bondProg} / ${bondMax} bond`;
 
     const fCount = Number(pet.fact_count ?? state.facts.length);
     const mCount = Number(pet.message_count ?? state.messages.length);
     el["pet-meta-counts"].textContent =
       `${fCount} ${fCount === 1 ? "memory" : "memories"} · ${mCount} ${mCount === 1 ? "chat" : "chats"}`;
 
-    // Talk to Your Lucky Pet box controls
+    renderCareButtonLabels();
+
     el["chat-pet-name"].textContent = `${pet.name} (${spLabel})`;
     el["chat-typing-text"].textContent = `${pet.name} is listening closely…`;
     el["chat-input"].disabled = state.isSendingChat;
@@ -891,9 +1552,29 @@
     });
     if (state.activePet && state.activePet.id === updatedPet.id) {
       state.activePet = { ...state.activePet, ...updatedPet };
+      state.cooldownsSyncedAtMs = Date.now();
     }
     renderSanctuaryCards();
     renderActivePetPanel();
+  }
+
+  function openLevelupModal(pet, goldenInsight) {
+    if (!pet || !goldenInsight) return;
+    el["levelup-modal-title"].textContent = `${pet.name} Reached LV. ${getPetLevel(pet)}!`;
+    el["levelup-pet-preview"].innerHTML = window.renderPetSVG(
+      pet.species,
+      pet.trait_primary,
+      pet.trait_secondary,
+      pet.trait_tertiary,
+      pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
+      116
+    );
+    el["levelup-insight-text"].textContent = goldenInsight;
+    el["levelup-modal"].classList.remove("hidden");
+  }
+
+  function closeLevelupModal() {
+    el["levelup-modal"].classList.add("hidden");
   }
 
   async function handleRenameSubmit(event) {
@@ -976,12 +1657,49 @@
       });
       syncPetIntoSanctuaryList(data.pet);
       triggerPetJoyPop(joyMap[action] || ["♥", "★", "✨"]);
-      await loadCareLogs(state.activePet.id);
-      const logNote = (data.care_log && data.care_log.note) || `Completed '${action}' care action.`;
-      showToast(logNote, "success");
+
+      if (data.bond_on_cooldown) {
+        showToast(
+          `Happy purrs! Petting bond ready again in ${data.cooldown_remaining_seconds || 5}s.`,
+          "info",
+          2200
+        );
+      } else {
+        await loadCareLogs(state.activePet.id);
+        const logNote = (data.care_log && data.care_log.note) || `Completed '${action}' care action.`;
+        showToast(logNote, "success");
+      }
+
+      if (data.leveled_up && data.golden_fortune_insight) {
+        triggerPetJoyPop(["★", "✨", "💛", "★"]);
+        openLevelupModal(data.pet, data.golden_fortune_insight);
+        // Refresh chat messages so the golden milestone insight appears in history too
+        const msgData = await apiFetch(`/pets/${state.activePet.id}/messages?limit=50`);
+        state.messages = (msgData && msgData.messages) || state.messages;
+        if (state.messages.length > 0) {
+          const newest = state.messages[state.messages.length - 1];
+          if (newest && newest.role === "pet") {
+            state.luckyInsightMessageIds.add(newest.id);
+            newest.is_lucky_insight = true;
+          }
+        }
+        renderChatMessages();
+      }
     } catch (err) {
       if (!err.handledAuth) {
-        showInlineAlert(el["pet-panel-error"], err.message || "Care action failed.");
+        if (err.status === 429) {
+          showToast(err.message || "Action is resting right now.", "info", 4200);
+          showInlineAlert(el["pet-panel-error"], err.message, "warn");
+          // Sync latest cooldown timers from server
+          try {
+            const refreshed = await apiFetch(`/pets/${state.activePet.id}`);
+            syncPetIntoSanctuaryList(refreshed);
+          } catch (_) {
+            // Keep current state.
+          }
+        } else {
+          showInlineAlert(el["pet-panel-error"], err.message || "Care action failed.");
+        }
       }
     } finally {
       careButtons.forEach((btn) => {
@@ -991,7 +1709,7 @@
   }
 
   // ==========================================================================
-  // Custom Confirm Release Companion Modal
+  // Custom Confirm Release Modal
   // ==========================================================================
   function openReleaseModal() {
     if (!state.activePet) return;
@@ -1025,7 +1743,7 @@
     try {
       const data = await apiFetch(`/pets/${targetId}`, { method: "DELETE" });
       closeReleaseModal();
-      showToast(`Released "${targetName}" from your sanctuary.`, "info");
+      showToast(`Released "${targetName}" from Lucky Tails Sanctuary.`, "info");
 
       await refreshOwnedComboIndex();
       state.activePetId = data.promoted_active_pet_id || null;
@@ -1175,6 +1893,18 @@
         created_at: new Date().toISOString(),
       });
 
+      if (data.leveled_up && data.golden_fortune_insight) {
+        const milestoneTempId = `milestone-${Date.now()}`;
+        state.luckyInsightMessageIds.add(milestoneTempId);
+        state.messages.push({
+          id: milestoneTempId,
+          role: "pet",
+          content: data.golden_fortune_insight,
+          is_lucky_insight: true,
+          created_at: new Date().toISOString(),
+        });
+      }
+
       if (data.pet) {
         const updatedPet = {
           ...data.pet,
@@ -1188,7 +1918,10 @@
 
       renderChatMessages();
 
-      if (isLucky) {
+      if (data.leveled_up && data.golden_fortune_insight && data.pet) {
+        triggerPetJoyPop(["★", "✨", "💛", "★"]);
+        openLevelupModal(data.pet, data.golden_fortune_insight);
+      } else if (isLucky) {
         triggerPetJoyPop(["✨", "★", "💛", "✨"]);
         showToast(
           `✨ Rare Lucky Insight (${data.insight_chance_label || "rare"})!`,
@@ -1240,7 +1973,6 @@
     if (!state.activePet) return;
     hideInlineAlert(el["chat-error"]);
 
-    // Safe 2-click inline confirmation
     if (!state.clearChatArmed) {
       state.clearChatArmed = true;
       el["btn-clear-chat"].textContent = "Confirm Clear?";
@@ -1273,7 +2005,7 @@
   }
 
   // ==========================================================================
-  // Collapsible Tabbed Sanctuary Notebook (Memory Vault & Care Logs)
+  // Collapsible Sanctuary Notebook (Memory Vault & Care Logs)
   // ==========================================================================
   function setNotebookOpen(isOpen) {
     state.notebookOpen = Boolean(isOpen);
@@ -1560,10 +2292,10 @@
       actionBadge.className =
         actionKey === "adopt" || actionKey === "bless"
           ? "pixel-badge badge-emerald"
-          : actionKey === "chat"
+          : actionKey === "chat" || actionKey === "level_up"
           ? "pixel-badge badge-gold"
           : "pixel-badge badge-sky";
-      actionBadge.textContent = actionKey.toUpperCase();
+      actionBadge.textContent = actionKey.replace("_", " ").toUpperCase();
 
       const delta = document.createElement("span");
       const deltaNum = Number(log.delta_affinity || 0);
@@ -1603,8 +2335,7 @@
         state.activePet.trait_tertiary,
         state.activePet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR
       );
-      const fallbackStart = window.TamaCatalog.resolveByComboId(1);
-      const chosen = validExisting || fallbackStart;
+      const chosen = validExisting || window.TamaCatalog.resolveByComboId(1);
 
       state.studio.species = chosen.species;
       state.studio.trait_primary = chosen.trait_primary;
@@ -1702,6 +2433,10 @@
     const sp = window.TamaCatalog.getSpeciesInfo(speciesId);
     if (!sp) return;
     el["studio-lore-title"].textContent = sp.name || sp.label;
+    el["studio-lore-period"].textContent =
+      sp.active_period === "night"
+        ? "🌙 Night Affinity (+25% · 19:00–06:29)"
+        : "☀ Day Affinity (+25% · 06:30–18:59)";
     el["studio-lore-origin"].textContent = sp.origin || "";
     el["studio-lore-story"].textContent = sp.lucky_story || "";
     el["studio-lore-modern"].textContent = sp.modern_meaning || "";
@@ -1732,7 +2467,6 @@
   }
 
   function renderStudioTraitPickers() {
-    // Step 2: 6 realistic Coat Colors
     renderSwatchGroup(
       el["studio-primary-options"],
       window.TamaCatalog.getColorsList(),
@@ -1746,7 +2480,6 @@
       }
     );
 
-    // Step 3: 3 realistic Patterns
     renderSwatchGroup(
       el["studio-secondary-options"],
       window.TamaCatalog.getPatternsList(),
@@ -1759,7 +2492,6 @@
       }
     );
 
-    // Step 4: 5 realistic Lucky Accessories
     renderSwatchGroup(
       el["studio-tertiary-options"],
       window.TamaCatalog.getAccessoriesList(),
@@ -1772,7 +2504,6 @@
       }
     );
 
-    // Step 5: 5 realistic Collar / Band Colors
     renderSwatchGroup(
       el["studio-collar-options"],
       window.TamaCatalog.getCollarColorsList(),
@@ -1977,7 +2708,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "tama-neko-2-sanctuary-export.json";
+      link.download = "lucky-tails-sanctuary-export.json";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1996,23 +2727,64 @@
   // ==========================================================================
   function bindEvents() {
     // Top bar
+    el["btn-preview-day-night"].addEventListener("click", toggleDayNightPreview);
     el["api-status-badge"].addEventListener("click", checkApiHealth);
+    el["btn-daily-checkin"].addEventListener("click", handleDailyCheckin);
     el["btn-open-adopt"].addEventListener("click", () => openStudioModal("adopt"));
     el["btn-export-sanctuary"].addEventListener("click", handleExportSanctuary);
+    el["btn-open-account-modal"].addEventListener("click", openAccountModal);
     el["btn-logout"].addEventListener("click", handleLogout);
 
-    // Auth
+    // BGM Controls
+    el["btn-bgm-toggle"].addEventListener("click", handleBgmMuteToggle);
+    el["bgm-volume-slider"].addEventListener("input", handleBgmVolumeChange);
+
+    // Auth, Forgot Password & Legal Notice
     el["auth-tab-login"].addEventListener("click", () => setAuthMode("login"));
     el["auth-tab-signup"].addEventListener("click", () => setAuthMode("signup"));
     el["auth-form"].addEventListener("submit", handleAuthSubmit);
+    el["btn-forgot-password"].addEventListener("click", handleForgotPasswordClick);
     el["btn-toggle-password"].addEventListener("click", () => {
       const isPassword = el["auth-password"].type === "password";
       el["auth-password"].type = isPassword ? "text" : "password";
       el["btn-toggle-password"].textContent = isPassword ? "Hide" : "Show";
       el["btn-toggle-password"].setAttribute("aria-pressed", String(isPassword));
     });
+    el["btn-open-legal-modal"].addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openLegalModal();
+    });
+    el["btn-footer-legal-modal"].addEventListener("click", openLegalModal);
 
-    // My Sanctuary Companions Filters
+    // Recovery Modal
+    el["btn-close-recovery"].addEventListener("click", closeRecoveryModal);
+    el["btn-cancel-recovery"].addEventListener("click", closeRecoveryModal);
+    el["recovery-form"].addEventListener("submit", handleRecoverySubmit);
+
+    // Account & PDPA Deletion Modal
+    el["btn-close-account"].addEventListener("click", closeAccountModal);
+    el["btn-account-view-legal"].addEventListener("click", openLegalModal);
+    el["btn-confirm-delete-account"].addEventListener("click", handleDeleteAccountConfirm);
+    el["account-modal"].addEventListener("click", (event) => {
+      if (event.target === el["account-modal"]) closeAccountModal();
+    });
+
+    // Legal Modal
+    el["btn-close-legal"].addEventListener("click", closeLegalModal);
+    el["btn-ok-legal"].addEventListener("click", closeLegalModal);
+    el["legal-modal"].addEventListener("click", (event) => {
+      if (event.target === el["legal-modal"]) closeLegalModal();
+    });
+
+    // Golden Level-Up Modal
+    el["btn-close-levelup"].addEventListener("click", closeLevelupModal);
+    el["btn-ok-levelup"].addEventListener("click", closeLevelupModal);
+    el["levelup-modal"].addEventListener("click", (event) => {
+      if (event.target === el["levelup-modal"]) closeLevelupModal();
+    });
+
+    // Companions Strip Filters
     const debouncedSanctuarySearch = debounce(() => loadSanctuaryPets({ autoSelectActive: false }), 240);
     el["sanctuary-search"].addEventListener("input", debouncedSanctuarySearch);
     el["sanctuary-species-filter"].addEventListener("change", () =>
@@ -2024,7 +2796,7 @@
     el["btn-empty-adopt"].addEventListener("click", () => openStudioModal("adopt"));
     el["btn-stage-adopt"].addEventListener("click", () => openStudioModal("adopt"));
 
-    // Active Companion Habitat & Stat Card
+    // Active Companion Habitat & Care
     el["pet-svg-stage"].addEventListener("click", () => {
       if (state.activePet) {
         triggerPetJoyPop(["♥", "★", "✨", "♪"]);
@@ -2105,14 +2877,15 @@
       if (event.target === el["confirm-release-modal"]) closeReleaseModal();
     });
 
-    // Escape closes active modal
+    // Escape closes topmost active modal
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (!el["confirm-release-modal"].classList.contains("hidden")) {
-        closeReleaseModal();
-      } else if (!el["studio-modal"].classList.contains("hidden")) {
-        closeStudioModal();
-      }
+      if (!el["legal-modal"].classList.contains("hidden")) closeLegalModal();
+      else if (!el["recovery-modal"].classList.contains("hidden")) closeRecoveryModal();
+      else if (!el["account-modal"].classList.contains("hidden")) closeAccountModal();
+      else if (!el["levelup-modal"].classList.contains("hidden")) closeLevelupModal();
+      else if (!el["confirm-release-modal"].classList.contains("hidden")) closeReleaseModal();
+      else if (!el["studio-modal"].classList.contains("hidden")) closeStudioModal();
     });
   }
 
@@ -2120,11 +2893,15 @@
     cacheDomElements();
     populateSuggestedNamesDropdown();
     bindEvents();
+    startGmt8Clock();
+    initYouTubeBgm();
     checkApiHealth();
+    await initSupabaseBrowserClient();
 
     if (getToken()) {
       await enterAuthenticatedApp();
     } else {
+      setAuthMode("login");
       switchToAuthView();
     }
   }

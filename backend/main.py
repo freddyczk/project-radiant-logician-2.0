@@ -1,32 +1,46 @@
-"""FastAPI application entrypoint for Tama-Neko 2.1 — Realistic Lucky Pet Sanctuary.
+"""FastAPI application entrypoint for Tama-Neko v2.2 — Lucky Tails Sanctuary.
 
 Wires together:
-- Supabase Auth (signup, login, Bearer JWT verification)
-- Supabase PostgreSQL (`public.v2_*` tables via `backend/db.py`)
-- Deterministic 3,600-combination realistic pet catalog (`backend/catalog.py`)
-- Level 1..88 Grounded Practical Wisdom & Probability Engine (`backend/ai.py`)
+- Supabase Auth (signup with PDPA consent, login, forgot/update password, JWT verification)
+- Economy & PDPA compliance (`GET /profile`, `POST /profile/checkin`, `DELETE /profile/account`)
+- Realistic 3,600-combination lucky pet catalog (`backend/catalog.py`)
+- Server-validated care cooldowns, 80-bond leveling + Golden Fortune Insights
+- Real-time GMT+8 Day/Night (+25% species affinity) & Grounded Wisdom engine (`backend/ai.py`)
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import logging
+import math
 from typing import Any, Literal, Optional
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials
 import psycopg
 
 from backend.ai import (
-    LOW_BOND_THRESHOLD,
+    GMT_PLUS_8,
     build_welcome_message,
     compute_insight_probability,
+    generate_golden_fortune_insight,
     generate_pet_reply,
+    get_gmt8_day_night_period,
+    now_gmt8,
+    today_gmt8,
 )
-from backend.auth import get_current_user_id, login_user, signup_user
+from backend.auth import (
+    get_current_user_id,
+    login_user,
+    request_password_reset,
+    security,
+    signup_user,
+    update_user_password,
+)
 from backend.catalog import (
     DEFAULT_COLLAR_COLOR,
     MAX_PET_LEVEL,
@@ -36,9 +50,16 @@ from backend.catalog import (
     resolve_by_combo_id,
     validate_and_resolve_appearance,
 )
-from backend.config import CORS_ORIGINS, is_gemini_configured, missing_env_vars
+from backend.config import (
+    CORS_ORIGINS,
+    SUPABASE_PUBLISHABLE_KEY,
+    SUPABASE_URL,
+    is_gemini_configured,
+    missing_env_vars,
+)
 from backend.db import (
     check_v2_1_schema,
+    check_v2_2_schema,
     fetch_all_dicts,
     fetch_one_dict,
     get_db,
@@ -49,8 +70,11 @@ from backend.schemas import (
     ChatRequest,
     FactCreateRequest,
     FactUpdateRequest,
+    ForgotPasswordRequest,
     PetCreateRequest,
     PetUpdateRequest,
+    SignupRequest,
+    UpdatePasswordRequest,
 )
 
 logging.basicConfig(
@@ -60,12 +84,12 @@ logging.basicConfig(
 logger = logging.getLogger("tama_neko_v2")
 
 app = FastAPI(
-    title="Tama-Neko 2.0 — Project Radiant Logician API",
-    version="2.1.0",
+    title="Tama-Neko: Lucky Tails Sanctuary API",
+    version="2.2.0",
     description=(
-        "Realistic 8-species lucky pet sanctuary & grounded practical wisdom companion "
-        "backed by Supabase PostgreSQL (v2_ tables), Supabase Auth JWT, a 3,600-combo "
-        "catalog, Level 1–88 progression, and Gemini 3.5 Flash Lite."
+        "Tama-Neko v2.2 (Lucky Tails Sanctuary) — Realistic 8-species lucky pet sanctuary, "
+        "Lucky Coins economy, server-validated care cooldowns, Level 1–88 Golden Fortune "
+        "Insights, real-time GMT+8 Day/Night affinity, and Malaysian PDPA compliance."
     ),
 )
 
@@ -78,12 +102,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Whitelisted care actions: (affinity_boost, level_boost, grounded_note).
-CARE_ACTION_CONFIG: dict[str, tuple[int, int, str]] = {
-    "feed": (10, 1, "Shared a fresh, healthy treat"),
-    "pet": (5, 1, "Enjoyed gentle pats and quiet rest"),
-    "play": (8, 1, "Played together in the sunlit yard"),
-    "bless": (6, 1, "Practiced calm daily focus together"),
+# v2.2 Economy & Progression constants
+STARTER_LUCKY_COINS: int = 88
+DAILY_CHECKIN_COINS: int = 8
+STREAK_7_BONUS_COINS: int = 18
+BOND_POINTS_PER_LEVEL: int = 80
+FEED_DAILY_MAX: int = 8
+PLAY_BURST_LIMIT: int = 3
+PLAY_REST_MINUTES: int = 30
+FOCUS_COOLDOWN_SECONDS: int = 60
+PET_BOND_COOLDOWN_SECONDS: int = 5
+
+# Server-validated care actions: (bond_gain, grounded_note).
+CARE_ACTION_BOND: dict[str, tuple[int, str]] = {
+    "feed": (13, "Shared a fresh, healthy meal"),
+    "play": (8, "Played happily in the sanctuary"),
+    "bless": (6, "Practiced calm focus together"),
+    "pet": (3, "Enjoyed gentle head pats"),
 }
 
 # Whitelisted ORDER BY clauses for GET /pets (prevents SQL injection).
@@ -96,7 +131,7 @@ PET_SORT_CLAUSES: dict[str, str] = {
 
 
 # -----------------------------------------------------------------------------
-# Global database error handlers (log clearly, never swallow errors silently)
+# Global database error handlers
 # -----------------------------------------------------------------------------
 @app.exception_handler(psycopg.OperationalError)
 async def handle_db_operational_error(
@@ -125,8 +160,8 @@ async def handle_db_error(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "detail": (
-                "A database error occurred while processing your request. "
-                "Ensure backend/schema.sql or backend/migration_v2_1.sql has been applied."
+                "A database error occurred. Ensure backend/migrations/v2_2_phase1.sql "
+                "has been applied in your Supabase SQL Editor."
             )
         },
     )
@@ -145,15 +180,89 @@ async def handle_runtime_config_error(
 
 
 # -----------------------------------------------------------------------------
-# Small reusable domain helpers
+# Reusable domain helpers
 # -----------------------------------------------------------------------------
 def clamp_level(value: int) -> int:
     """Keep pet level cleanly within 1..88."""
     return max(1, min(MAX_PET_LEVEL, int(value)))
 
 
+def _as_utc(dt: datetime | None) -> datetime | None:
+    """Normalize a datetime from Postgres to timezone-aware UTC."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def compute_level_progression(
+    old_level: int,
+    old_bond_xp: int,
+    gained_bond: int,
+) -> tuple[int, int, bool]:
+    """Advance bond_xp and increase level by 1 for every 80 bond points earned."""
+    safe_old_level = clamp_level(old_level)
+    safe_old_xp = max(0, int(old_bond_xp))
+    safe_gain = max(0, int(gained_bond))
+
+    new_xp = safe_old_xp + safe_gain
+    level_ups = (new_xp // BOND_POINTS_PER_LEVEL) - (safe_old_xp // BOND_POINTS_PER_LEVEL)
+    new_level = clamp_level(safe_old_level + level_ups)
+    leveled_up = new_level > safe_old_level
+    return new_level, new_xp, leveled_up
+
+
+def build_care_status(pet: dict[str, Any], now_utc: datetime | None = None) -> dict[str, Any]:
+    """Compute live GMT+8 feed counts and cooldown countdowns for a companion."""
+    utc_now = now_utc or datetime.now(timezone.utc)
+    today = utc_now.astimezone(GMT_PLUS_8).date()
+
+    last_feed_date = pet.get("last_feed_date")
+    if isinstance(last_feed_date, datetime):
+        last_feed_date = last_feed_date.date()
+    daily_feed_count = int(pet.get("daily_feed_count") or 0) if last_feed_date == today else 0
+
+    play_rest_until = _as_utc(pet.get("play_rest_until"))
+    play_rest_remaining = 0
+    play_burst_count = int(pet.get("play_burst_count") or 0)
+    if play_rest_until is not None and play_rest_until > utc_now:
+        play_rest_remaining = max(1, int(math.ceil((play_rest_until - utc_now).total_seconds())))
+    elif play_rest_until is not None and play_rest_until <= utc_now:
+        play_burst_count = 0
+
+    last_focus_at = _as_utc(pet.get("last_focus_at"))
+    focus_remaining = 0
+    if last_focus_at is not None:
+        elapsed = (utc_now - last_focus_at).total_seconds()
+        if elapsed < FOCUS_COOLDOWN_SECONDS:
+            focus_remaining = max(1, int(math.ceil(FOCUS_COOLDOWN_SECONDS - elapsed)))
+
+    last_pet_at = _as_utc(pet.get("last_pet_at"))
+    pet_remaining = 0
+    if last_pet_at is not None:
+        elapsed = (utc_now - last_pet_at).total_seconds()
+        if elapsed < PET_BOND_COOLDOWN_SECONDS:
+            pet_remaining = max(1, int(math.ceil(PET_BOND_COOLDOWN_SECONDS - elapsed)))
+
+    bond_xp = max(0, int(pet.get("bond_xp") or 0))
+    return {
+        "daily_feed_count": daily_feed_count,
+        "daily_feed_max": FEED_DAILY_MAX,
+        "feeds_remaining": max(0, FEED_DAILY_MAX - daily_feed_count),
+        "play_burst_count": play_burst_count,
+        "play_burst_limit": PLAY_BURST_LIMIT,
+        "play_rest_remaining_seconds": play_rest_remaining,
+        "focus_cooldown_remaining_seconds": focus_remaining,
+        "pet_cooldown_remaining_seconds": pet_remaining,
+        "bond_xp": bond_xp,
+        "bond_progress": bond_xp % BOND_POINTS_PER_LEVEL,
+        "bond_per_level": BOND_POINTS_PER_LEVEL,
+    }
+
+
 def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
-    """Attach catalog labels/colors/story, `level` alias, and Lucky Insight odds."""
+    """Attach catalog labels/colors/lore, level alias, GMT+8 odds, and cooldown status."""
     enriched = dict(pet)
     collar = str(enriched.get("collar_color") or DEFAULT_COLLAR_COLOR)
     enriched["collar_color"] = collar
@@ -163,8 +272,9 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
     enriched["fortune_level"] = level
     enriched["level"] = level
     enriched["affinity"] = affinity
+    enriched["gender"] = str(enriched.get("gender") or "female")
+    enriched["primary_trait"] = str(enriched.get("primary_trait") or "Prosperous")
 
-    # Prefer resolving from actual trait columns so migrated rows always match.
     appearance: dict[str, Any] | None = None
     try:
         appearance = validate_and_resolve_appearance(
@@ -184,11 +294,19 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
         enriched["colors"] = appearance["colors"]
         enriched["species_info"] = appearance["species_info"]
 
-    odds = compute_insight_probability(level=level, affinity=affinity)
+    odds = compute_insight_probability(
+        level=level,
+        affinity=affinity,
+        species=str(enriched.get("species", "cat")),
+    )
     enriched["insight_chance_label"] = odds["insight_chance_label"]
     enriched["insight_chance_percent"] = odds["insight_chance_percent"]
     enriched["care_penalty_active"] = odds["care_penalty_active"]
     enriched["wisdom_tier"] = odds["wisdom_tier"]
+    enriched["current_period"] = odds["current_period"]
+    enriched["species_active_period"] = odds["species_active_period"]
+    enriched["day_night_bonus_active"] = odds["day_night_bonus_active"]
+    enriched["care_status"] = build_care_status(enriched)
     return enriched
 
 
@@ -211,6 +329,44 @@ def get_owned_pet_or_404(
     return pet
 
 
+def ensure_profile(
+    cur: psycopg.Cursor[Any],
+    user_id: str,
+    *,
+    display_name: str = "",
+    consent_accepted_at: datetime | None = None,
+    consent_version: str = "v2.2-my-beta",
+) -> dict[str, Any]:
+    """Fetch or auto-provision a `v2_profiles` row with 88 starter Lucky Coins."""
+    cur.execute(
+        "SELECT * FROM public.v2_profiles WHERE user_id = %s",
+        (user_id,),
+    )
+    profile = fetch_one_dict(cur)
+    if profile is not None:
+        return profile
+
+    cur.execute(
+        """
+        INSERT INTO public.v2_profiles (
+            user_id, display_name, lucky_coins, consent_accepted_at, consent_version
+        )
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (user_id) DO NOTHING
+        RETURNING *
+        """,
+        (user_id, display_name.strip()[:40], STARTER_LUCKY_COINS, consent_accepted_at, consent_version),
+    )
+    inserted = fetch_one_dict(cur)
+    if inserted is not None:
+        return inserted
+
+    cur.execute("SELECT * FROM public.v2_profiles WHERE user_id = %s", (user_id,))
+    existing = fetch_one_dict(cur)
+    assert existing is not None
+    return existing
+
+
 def _json_default(value: Any) -> str:
     """Serialize datetime and UUID objects cleanly for JSON downloads."""
     if isinstance(value, datetime):
@@ -220,23 +376,62 @@ def _json_default(value: Any) -> str:
     return str(value)
 
 
+def _format_profile_response(profile: dict[str, Any]) -> dict[str, Any]:
+    """Build consistent `/profile` response with GMT+8 check-in status & streak preview."""
+    gmt8_now = now_gmt8()
+    today = gmt8_now.date()
+    last_date = profile.get("last_checkin_date")
+    if isinstance(last_date, datetime):
+        last_date = last_date.date()
+
+    checked_in_today = last_date == today
+    current_streak = int(profile.get("checkin_streak") or 0)
+    if checked_in_today:
+        next_streak = current_streak + 1
+    elif last_date == (today - timedelta(days=1)):
+        next_streak = current_streak + 1
+    else:
+        next_streak = 1
+
+    next_reward = (
+        DAILY_CHECKIN_COINS + STREAK_7_BONUS_COINS
+        if (next_streak % 7 == 0)
+        else DAILY_CHECKIN_COINS
+    )
+
+    return {
+        "profile": profile,
+        "checked_in_today": checked_in_today,
+        "next_checkin_reward": next_reward,
+        "gmt8_date": today.isoformat(),
+        "gmt8_time": gmt8_now.isoformat(),
+        "gmt8_period": get_gmt8_day_night_period(gmt8_now),
+    }
+
+
 # -----------------------------------------------------------------------------
 # 1. Health & Catalog (Public)
 # -----------------------------------------------------------------------------
 @app.get("/health", tags=["System"])
 def health_check() -> dict[str, Any]:
-    """Report API status, DB connectivity, v2.1 migration status, Gemini readiness, and catalog size."""
+    """Report API status, DB connectivity, migration readiness, GMT+8 period, and catalog size."""
     missing = missing_env_vars()
     db_ok = ping_db()
+    gmt8_now = now_gmt8()
     return {
         "status": "ok",
+        "app": "Tama-Neko: Lucky Tails Sanctuary",
+        "version": "2.2.0",
         "db_connected": db_ok,
         "schema_v2_1_ready": check_v2_1_schema() if db_ok else False,
+        "schema_v2_2_ready": check_v2_2_schema() if db_ok else False,
         "gemini_configured": is_gemini_configured(),
         "missing_env_count": len(missing),
         "missing_env_vars": missing,
         "catalog_total": TOTAL_COMBINATIONS,
         "max_level": MAX_PET_LEVEL,
+        "gmt8_period": get_gmt8_day_night_period(gmt8_now),
+        "gmt8_time": gmt8_now.isoformat(),
     }
 
 
@@ -250,7 +445,7 @@ def get_catalog_appearances(
         description="Look up a single combo_id (1..3600)",
     ),
 ) -> dict[str, Any]:
-    """Return the full 3,600-combo realistic pet catalog, stories, swatches, and suggested names."""
+    """Return the full 3,600-combo realistic pet catalog, stories, Day/Night affinities, and names."""
     if combo_id is not None:
         try:
             appearance = resolve_by_combo_id(combo_id)
@@ -298,12 +493,52 @@ def get_catalog_appearances(
 
 
 # -----------------------------------------------------------------------------
-# 2. Authentication (Supabase Auth)
+# 2. Authentication & Password Recovery (Supabase Auth + PDPA Consent)
 # -----------------------------------------------------------------------------
+@app.get("/auth/public-config", tags=["Auth"])
+def get_public_auth_config() -> dict[str, str]:
+    """Expose public Supabase URL & publishable key for browser password recovery flows."""
+    return {
+        "supabase_url": SUPABASE_URL,
+        "supabase_publishable_key": SUPABASE_PUBLISHABLE_KEY,
+    }
+
+
 @app.post("/auth/signup", tags=["Auth"])
-def auth_signup(payload: AuthRequest) -> dict[str, Any]:
-    """Create a new user account via Supabase Auth."""
-    return signup_user(payload.email, payload.password)
+def auth_signup(payload: SignupRequest) -> dict[str, Any]:
+    """Register a user after verifying mandatory 18+ & Malaysian PDPA consent."""
+    if not payload.consent_accepted:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "You must confirm you are 18+ and accept the Terms of Use, Community "
+                "Anti-Scam Rules, and Malaysian PDPA Privacy Notice to create an account."
+            ),
+        )
+
+    result = signup_user(payload.email, payload.password)
+    user_id = result.get("user_id")
+    if user_id:
+        default_name = (payload.display_name or payload.email.split("@")[0]).strip()[:40]
+        try:
+            with get_db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_profiles (
+                            user_id, display_name, lucky_coins, consent_accepted_at, consent_version
+                        )
+                        VALUES (%s, %s, %s, now(), %s)
+                        ON CONFLICT (user_id) DO UPDATE
+                        SET consent_accepted_at = COALESCE(public.v2_profiles.consent_accepted_at, now()),
+                            consent_version = EXCLUDED.consent_version
+                        """,
+                        (user_id, default_name, STARTER_LUCKY_COINS, payload.consent_version),
+                    )
+        except Exception as exc:
+            logger.warning("Could not record v2_profiles consent on signup for %s: %s", user_id, exc)
+
+    return result
 
 
 @app.post("/auth/login", tags=["Auth"])
@@ -312,8 +547,145 @@ def auth_login(payload: AuthRequest) -> dict[str, Any]:
     return login_user(payload.email, payload.password)
 
 
+@app.post("/auth/forgot-password", tags=["Auth"])
+def auth_forgot_password(payload: ForgotPasswordRequest) -> dict[str, Any]:
+    """Send a Supabase password recovery email (REST fallback for browser client)."""
+    return request_password_reset(payload.email, payload.redirect_to)
+
+
+@app.post("/auth/update-password", tags=["Auth"])
+def auth_update_password(
+    payload: UpdatePasswordRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> dict[str, Any]:
+    """Update password using a Supabase recovery or active session Bearer token."""
+    return update_user_password(credentials.credentials, payload.new_password)
+
+
 # -----------------------------------------------------------------------------
-# 3. Pets CRUD & Care Actions
+# 3. Profile Economy, Daily Check-In (GMT+8) & PDPA Account Deletion
+# -----------------------------------------------------------------------------
+@app.get("/profile", tags=["Profile"])
+def get_profile(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Fetch user's Lucky Tails profile, auto-provisioning existing v2.1 users with 88 coins."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+    return _format_profile_response(profile)
+
+
+@app.post("/profile/checkin", tags=["Profile"])
+def daily_checkin(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Claim +8 Lucky Coins once per GMT+8 day, plus +18 bonus on every 7-day streak."""
+    today = today_gmt8()
+    yesterday = today - timedelta(days=1)
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+            last_date = profile.get("last_checkin_date")
+            if isinstance(last_date, datetime):
+                last_date = last_date.date()
+
+            if last_date == today:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="You already claimed today's daily check-in (GMT+8). Come back tomorrow!",
+                )
+
+            current_streak = int(profile.get("checkin_streak") or 0)
+            new_streak = current_streak + 1 if last_date == yesterday else 1
+            streak_bonus = STREAK_7_BONUS_COINS if (new_streak % 7 == 0) else 0
+            total_reward = DAILY_CHECKIN_COINS + streak_bonus
+
+            cur.execute(
+                """
+                UPDATE public.v2_profiles
+                SET lucky_coins = lucky_coins + %s,
+                    last_checkin_date = %s,
+                    checkin_streak = %s
+                WHERE user_id = %s
+                RETURNING *
+                """,
+                (total_reward, today, new_streak, owner_id),
+            )
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
+
+    msg = (
+        f"7-Day Streak Bonus! Claimed +{total_reward} Lucky Coins (+{DAILY_CHECKIN_COINS} daily + {streak_bonus} bonus)!"
+        if streak_bonus > 0
+        else f"Daily Check-In complete! Claimed +{total_reward} Lucky Coins (Day {new_streak} streak)."
+    )
+    return {
+        **_format_profile_response(updated_profile),
+        "coins_earned": total_reward,
+        "base_coins": DAILY_CHECKIN_COINS,
+        "streak_bonus": streak_bonus,
+        "checkin_streak": new_streak,
+        "message": msg,
+    }
+
+
+@app.delete("/profile/account", tags=["Profile"])
+def delete_account_data(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Delete all user pets, facts, messages, logs, posts (if any), and profile for PDPA compliance."""
+    deleted_pets = 0
+    deleted_posts = 0
+    deleted_profile = False
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            # 1. Delete social posts if v2_posts table exists (future-safe for Phase 2)
+            cur.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'v2_posts'
+                  AND column_name IN ('user_id', 'owner_id', 'author_id')
+                """
+            )
+            post_owner_cols = [row["column_name"] for row in fetch_all_dicts(cur)]
+            if post_owner_cols:
+                where_posts = " OR ".join(f"{col} = %s" for col in post_owner_cols)
+                cur.execute(
+                    f"DELETE FROM public.v2_posts WHERE {where_posts}",
+                    tuple(owner_id for _ in post_owner_cols),
+                )
+                deleted_posts = cur.rowcount
+
+            # 2. Delete all companion data explicitly and via cascade
+            cur.execute("DELETE FROM public.v2_pet_messages WHERE owner_id = %s", (owner_id,))
+            cur.execute("DELETE FROM public.v2_care_logs WHERE owner_id = %s", (owner_id,))
+            cur.execute("DELETE FROM public.v2_owner_facts WHERE owner_id = %s", (owner_id,))
+            cur.execute("DELETE FROM public.v2_pets WHERE owner_id = %s", (owner_id,))
+            deleted_pets = cur.rowcount
+
+            # 3. Delete profile row
+            cur.execute("DELETE FROM public.v2_profiles WHERE user_id = %s", (owner_id,))
+            deleted_profile = cur.rowcount > 0
+
+    return {
+        "deleted": True,
+        "deleted_pets": deleted_pets,
+        "deleted_posts": deleted_posts,
+        "deleted_profile": deleted_profile,
+        "message": (
+            "Your Lucky Tails Sanctuary profile, companions, memories, chat history, "
+            "and care logs have been permanently deleted under PDPA withdrawal compliance."
+        ),
+    }
+
+
+# -----------------------------------------------------------------------------
+# 4. Pets CRUD, Server-Validated Care Cooldowns & 80-Bond Level-Ups
 # -----------------------------------------------------------------------------
 @app.get("/pets", tags=["Pets"])
 def list_pets(
@@ -365,6 +737,7 @@ def list_pets(
         "collected_unique_combos": total_owned,
         "catalog_total": TOTAL_COMBINATIONS,
         "max_level": MAX_PET_LEVEL,
+        "gmt8_period": get_gmt8_day_night_period(),
     }
 
 
@@ -386,7 +759,7 @@ def create_pet(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     initial_affinity = 50
-    initial_level = 1  # Starts at Level 1 (1/88 Lucky Insight odds) and grows to Level 88.
+    initial_level = 1
 
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -419,9 +792,11 @@ def create_pet(
                         owner_id, name, species, tier,
                         trait_primary, trait_secondary, trait_tertiary, collar_color,
                         combo_id, appearance_code,
-                        affinity, fortune_level, is_active, is_favorite
+                        affinity, fortune_level, bond_xp,
+                        adopted_at, gender, primary_trait,
+                        is_active, is_favorite
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, now(), %s, %s, %s, FALSE)
                     RETURNING *
                     """,
                     (
@@ -437,6 +812,8 @@ def create_pet(
                         appearance["appearance_code"],
                         initial_affinity,
                         initial_level,
+                        payload.gender,
+                        payload.primary_trait,
                         payload.set_active,
                     ),
                 )
@@ -489,7 +866,7 @@ def get_pet_detail(
     pet_id: int,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Return a single owned pet enriched with catalog metadata, odds, fact_count, and message_count."""
+    """Return a single owned pet enriched with catalog metadata, odds, cooldowns, and counts."""
     with get_db() as conn:
         with conn.cursor() as cur:
             pet_row = get_owned_pet_or_404(cur, pet_id, owner_id)
@@ -520,7 +897,7 @@ def update_pet(
     payload: PetUpdateRequest,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Rename, re-customize appearance (including collar_color), toggle flags, update stats, or perform care."""
+    """Rename, re-customize, toggle flags, or execute server-validated care actions with cooldowns."""
     provided_fields = payload.model_dump(exclude_none=True)
     if not provided_fields:
         raise HTTPException(
@@ -528,19 +905,36 @@ def update_pet(
             detail="Provide at least one field or care action to update.",
         )
 
+    utc_now = datetime.now(timezone.utc)
+    today = today_gmt8()
+
+    leveled_up = False
+    bond_on_cooldown = False
+    cooldown_remaining_seconds = 0
+    delta_bond_earned = 0
+    care_log_row: dict[str, Any] | None = None
+    facts_for_milestone: list[dict[str, Any]] = []
+    updated_row: dict[str, Any] | None = None
+
     with get_db() as conn:
         with conn.cursor() as cur:
             current = get_owned_pet_or_404(cur, pet_id, owner_id)
 
             set_clauses: list[str] = []
             params: list[Any] = []
-            care_log_row: dict[str, Any] | None = None
 
             if payload.name is not None:
                 set_clauses.append("name = %s")
                 params.append(payload.name)
 
-            # Re-validate appearance if any species/coat/pattern/accessory/collar field was sent.
+            if payload.gender is not None:
+                set_clauses.append("gender = %s")
+                params.append(payload.gender)
+
+            if payload.primary_trait is not None:
+                set_clauses.append("primary_trait = %s")
+                params.append(payload.primary_trait)
+
             appearance_fields = (
                 "species",
                 "trait_primary",
@@ -630,9 +1024,9 @@ def update_pet(
                 set_clauses.append("is_favorite = %s")
                 params.append(payload.is_favorite)
 
-            # Track affinity & level changes cleanly (care action and/or explicit values).
             new_affinity = int(current["affinity"])
             new_level = clamp_level(int(current["fortune_level"]))
+            new_bond_xp = max(0, int(current.get("bond_xp") or 0))
             stats_updated = False
 
             if payload.affinity is not None:
@@ -644,38 +1038,107 @@ def update_pet(
                 new_level = clamp_level(explicit_level)
                 stats_updated = True
 
+            # Server-validated v2.2 Care Rules & Cooldowns
             if payload.action is not None:
-                aff_boost, lvl_boost, action_desc = CARE_ACTION_CONFIG[payload.action]
-                old_affinity = new_affinity
-                old_level = new_level
-                new_affinity = min(100, old_affinity + aff_boost)
-                actual_delta = new_affinity - old_affinity
-                new_level = clamp_level(old_level + lvl_boost)
-                level_delta = new_level - old_level
-                stats_updated = True
+                action = payload.action
+                bond_gain, action_desc = CARE_ACTION_BOND[action]
 
-                parts: list[str] = []
-                if actual_delta > 0:
-                    parts.append(f"+{actual_delta} bond")
-                else:
-                    parts.append("max 100 bond")
-                if level_delta > 0:
-                    parts.append(f"Lv.{new_level}")
-                note = f"{action_desc} ({', '.join(parts)})"
+                if action == "feed":
+                    last_feed_date = current.get("last_feed_date")
+                    if isinstance(last_feed_date, datetime):
+                        last_feed_date = last_feed_date.date()
+                    feeds_today = int(current.get("daily_feed_count") or 0) if last_feed_date == today else 0
+                    if feeds_today >= FEED_DAILY_MAX:
+                        raise HTTPException(
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail=(
+                                f"{current['name']} is happily full! Daily feeding limit "
+                                f"({FEED_DAILY_MAX}/{FEED_DAILY_MAX}) resets at midnight GMT+8."
+                            ),
+                        )
+                    feeds_today += 1
+                    set_clauses.extend(["daily_feed_count = %s", "last_feed_date = %s"])
+                    params.extend([feeds_today, today])
+                    extra_note = f"feed {feeds_today}/{FEED_DAILY_MAX} today"
 
-                cur.execute(
-                    """
-                    INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
-                    VALUES (%s, %s, %s, %s, %s)
-                    RETURNING *
-                    """,
-                    (pet_id, owner_id, payload.action, actual_delta, note),
-                )
-                care_log_row = fetch_one_dict(cur)
+                elif action == "play":
+                    rest_until = _as_utc(current.get("play_rest_until"))
+                    if rest_until is not None and rest_until > utc_now:
+                        rem_sec = max(1, int(math.ceil((rest_until - utc_now).total_seconds())))
+                        mins, secs = divmod(rem_sec, 60)
+                        raise HTTPException(
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail=(
+                                f"{current['name']} is taking a cozy 30-min rest after 3 play sessions! "
+                                f"Ready again in {mins}m {secs:02d}s."
+                            ),
+                        )
+                    burst = 0 if (rest_until is not None and rest_until <= utc_now) else int(current.get("play_burst_count") or 0)
+                    burst += 1
+                    if burst >= PLAY_BURST_LIMIT:
+                        next_rest_until = utc_now + timedelta(minutes=PLAY_REST_MINUTES)
+                        set_clauses.extend(["play_burst_count = 0", "play_rest_until = %s"])
+                        params.append(next_rest_until)
+                        extra_note = f"3/3 burst complete — resting {PLAY_REST_MINUTES}m"
+                    else:
+                        set_clauses.extend(["play_burst_count = %s", "play_rest_until = NULL"])
+                        params.append(burst)
+                        extra_note = f"play {burst}/{PLAY_BURST_LIMIT} before rest"
+
+                elif action == "bless":
+                    last_focus_at = _as_utc(current.get("last_focus_at"))
+                    if last_focus_at is not None:
+                        elapsed = (utc_now - last_focus_at).total_seconds()
+                        if elapsed < FOCUS_COOLDOWN_SECONDS:
+                            rem = max(1, int(math.ceil(FOCUS_COOLDOWN_SECONDS - elapsed)))
+                            raise HTTPException(
+                                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                                detail=f"Focus is recharging for a calm breath. Ready again in {rem}s.",
+                            )
+                    set_clauses.append("last_focus_at = %s")
+                    params.append(utc_now)
+                    extra_note = "1m focus cooldown"
+
+                elif action == "pet":
+                    last_pet_at = _as_utc(current.get("last_pet_at"))
+                    if last_pet_at is not None:
+                        elapsed = (utc_now - last_pet_at).total_seconds()
+                        if elapsed < PET_BOND_COOLDOWN_SECONDS:
+                            bond_on_cooldown = True
+                            cooldown_remaining_seconds = max(
+                                1, int(math.ceil(PET_BOND_COOLDOWN_SECONDS - elapsed))
+                            )
+                    if not bond_on_cooldown:
+                        set_clauses.append("last_pet_at = %s")
+                        params.append(utc_now)
+                    extra_note = "gentle pat"
+
+                # Apply bond gain & 80-bond leveling if not on spam-friendly pet cooldown
+                if not bond_on_cooldown:
+                    delta_bond_earned = bond_gain
+                    new_affinity = min(100, new_affinity + bond_gain)
+                    new_level, new_bond_xp, leveled_up = compute_level_progression(
+                        new_level, new_bond_xp, bond_gain
+                    )
+                    stats_updated = True
+
+                    note = f"{action_desc} (+{bond_gain} bond • {extra_note})"
+                    if leveled_up:
+                        note += f" ★ Reached LV.{new_level}!"
+
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING *
+                        """,
+                        (pet_id, owner_id, action, bond_gain, note),
+                    )
+                    care_log_row = fetch_one_dict(cur)
 
             if stats_updated:
-                set_clauses.extend(["affinity = %s", "fortune_level = %s"])
-                params.extend([new_affinity, new_level])
+                set_clauses.extend(["affinity = %s", "fortune_level = %s", "bond_xp = %s"])
+                params.extend([new_affinity, new_level, new_bond_xp])
 
             if resolved_appearance is not None and resolved_appearance["combo_id"] != current["combo_id"]:
                 cur.execute(
@@ -695,25 +1158,79 @@ def update_pet(
                 if care_log_row is None:
                     care_log_row = customize_log
 
-            params.extend([pet_id, owner_id])
-            try:
-                cur.execute(
-                    f"UPDATE public.v2_pets SET {', '.join(set_clauses)} "
-                    f"WHERE id = %s AND owner_id = %s RETURNING *",
-                    tuple(params),
-                )
-            except psycopg.errors.UniqueViolation as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="That appearance combination is already owned by another pet in your sanctuary.",
-                ) from exc
+            if set_clauses:
+                params.extend([pet_id, owner_id])
+                try:
+                    cur.execute(
+                        f"UPDATE public.v2_pets SET {', '.join(set_clauses)} "
+                        f"WHERE id = %s AND owner_id = %s RETURNING *",
+                        tuple(params),
+                    )
+                except psycopg.errors.UniqueViolation as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="That appearance combination is already owned by another pet in your sanctuary.",
+                    ) from exc
+                updated_row = fetch_one_dict(cur)
+            else:
+                # Spam-friendly pet cooldown with no other fields changed
+                updated_row = current
 
-            updated_row = fetch_one_dict(cur)
-            assert updated_row is not None
+            if leveled_up:
+                cur.execute(
+                    "SELECT * FROM public.v2_owner_facts WHERE pet_id = %s AND owner_id = %s "
+                    "ORDER BY updated_at DESC LIMIT 8",
+                    (pet_id, owner_id),
+                )
+                facts_for_milestone = fetch_all_dicts(cur)
+
+    assert updated_row is not None
+    enriched_pet = enrich_pet_row(updated_row)
+
+    # Generate unique Gemini Golden Fortune Insight outside DB lock on level-up!
+    golden_fortune_insight: str | None = None
+    if leveled_up:
+        milestone = generate_golden_fortune_insight(enriched_pet, facts_for_milestone)
+        golden_fortune_insight = milestone["insight"]
+        try:
+            with get_db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_pet_messages (
+                            pet_id, owner_id, role, content, used_fallback, saved_fact_id
+                        )
+                        VALUES (%s, %s, 'pet', %s, %s, NULL)
+                        """,
+                        (
+                            pet_id,
+                            owner_id,
+                            golden_fortune_insight,
+                            bool(milestone["used_fallback"]),
+                        ),
+                    )
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
+                        VALUES (%s, %s, 'level_up', 0, %s)
+                        """,
+                        (
+                            pet_id,
+                            owner_id,
+                            f"Reached LV.{enriched_pet['level']}! Unlocked a Golden Fortune Insight.",
+                        ),
+                    )
+        except Exception as exc:
+            logger.warning("Could not save level-up Golden Fortune Insight message: %s", exc)
 
     return {
-        "pet": enrich_pet_row(updated_row),
+        "pet": enriched_pet,
         "care_log": care_log_row,
+        "delta_bond": delta_bond_earned,
+        "bond_on_cooldown": bond_on_cooldown,
+        "cooldown_remaining_seconds": cooldown_remaining_seconds,
+        "leveled_up": leveled_up,
+        "golden_fortune_insight": golden_fortune_insight,
     }
 
 
@@ -763,7 +1280,7 @@ def delete_pet(
 
 
 # -----------------------------------------------------------------------------
-# 4. Owner Facts (Pet Memories) CRUD
+# 5. Owner Facts (Memory Vault) CRUD
 # -----------------------------------------------------------------------------
 @app.get("/pets/{pet_id}/facts", tags=["Facts"])
 def list_pet_facts(
@@ -899,7 +1416,7 @@ def delete_fact(
 
 
 # -----------------------------------------------------------------------------
-# 5. Chat Messages & Grounded Wisdom Companion Chat
+# 6. Chat Messages & Grounded Wisdom Companion Chat (GMT+8 +25% Day/Night)
 # -----------------------------------------------------------------------------
 @app.get("/pets/{pet_id}/messages", tags=["Chat"])
 def list_pet_messages(
@@ -962,8 +1479,7 @@ def chat_with_pet(
     payload: ChatRequest,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Chat with a pet: animal sound + action normally, or rare Gemini Lucky Insight (1/88..1/8)."""
-    # Phase A: Short DB read so no Postgres connection stays open during Gemini latency.
+    """Chat with a pet: animal sound normally, or rare Gemini Lucky Insight (+25% Day/Night affinity)."""
     with get_db() as conn:
         with conn.cursor() as cur:
             pet_row = get_owned_pet_or_404(cur, pet_id, owner_id)
@@ -990,7 +1506,6 @@ def chat_with_pet(
             )
             recent_messages = fetch_all_dicts(cur)
 
-    # Phase B: Run probability roll and (only on Lucky Insight hits) call Gemini.
     enriched_pet_for_ai = enrich_pet_row(pet_row)
     ai_result = generate_pet_reply(
         pet=enriched_pet_for_ai,
@@ -999,12 +1514,11 @@ def chat_with_pet(
         user_message=payload.message,
     )
 
-    # Phase C: Persist messages, optional extracted fact, affinity/level progress, and care log.
+    leveled_up = False
     with get_db() as conn:
         with conn.cursor() as cur:
             current_pet = get_owned_pet_or_404(cur, pet_id, owner_id)
 
-            # 1. Save user message.
             cur.execute(
                 """
                 INSERT INTO public.v2_pet_messages (
@@ -1019,7 +1533,6 @@ def chat_with_pet(
             assert user_msg_row is not None
             user_message_id = int(user_msg_row["id"])
 
-            # 2. Auto-save extracted fact if new (skip exact case-insensitive duplicate).
             saved_fact: dict[str, Any] | None = None
             saved_fact_id: int | None = None
             extracted = ai_result.get("extracted_fact")
@@ -1052,37 +1565,32 @@ def chat_with_pet(
                         if saved_fact is not None:
                             saved_fact_id = int(saved_fact["id"])
 
-            # 3. Bump affinity by +2 (capped at 100); well-bonded pets also grow +1 Level (up to 88).
-            old_affinity = int(current_pet["affinity"])
-            old_level = clamp_level(int(current_pet["fortune_level"]))
-            new_affinity = min(100, old_affinity + 2)
-            actual_delta = new_affinity - old_affinity
-            new_level = (
-                clamp_level(old_level + 1)
-                if new_affinity >= LOW_BOND_THRESHOLD
-                else old_level
+            # Chat earns +2 bond points toward both affinity (0..100) and 80-bond level-ups.
+            chat_bond_gain = 2
+            new_affinity = min(100, int(current_pet["affinity"]) + chat_bond_gain)
+            new_level, new_bond_xp, leveled_up = compute_level_progression(
+                int(current_pet["fortune_level"]),
+                int(current_pet.get("bond_xp") or 0),
+                chat_bond_gain,
             )
 
             cur.execute(
                 """
                 UPDATE public.v2_pets
-                SET affinity = %s, fortune_level = %s
+                SET affinity = %s, fortune_level = %s, bond_xp = %s
                 WHERE id = %s AND owner_id = %s
                 RETURNING *
                 """,
-                (new_affinity, new_level, pet_id, owner_id),
+                (new_affinity, new_level, new_bond_xp, pet_id, owner_id),
             )
             updated_pet = fetch_one_dict(cur)
             assert updated_pet is not None
 
-            # 4. Log 'chat' care event.
-            chat_note = (
-                f"Chatted with {updated_pet['name']} (+{actual_delta} bond)"
-                if actual_delta > 0
-                else f"Chatted with {updated_pet['name']} (max bond)"
-            )
+            chat_note = f"Chatted with {updated_pet['name']} (+{chat_bond_gain} bond)"
             if ai_result["is_lucky_insight"]:
                 chat_note += f" • Lucky Insight ({ai_result['insight_chance_label']})"
+            if leveled_up:
+                chat_note += f" ★ Reached LV.{new_level}!"
             if saved_fact is not None:
                 chat_note += f" • Remembered [{saved_fact['category']}]"
 
@@ -1091,10 +1599,9 @@ def chat_with_pet(
                 INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
                 VALUES (%s, %s, 'chat', %s, %s)
                 """,
-                (pet_id, owner_id, actual_delta, chat_note),
+                (pet_id, owner_id, chat_bond_gain, chat_note),
             )
 
-            # 5. Save pet reply linking saved_fact_id if one was stored.
             cur.execute(
                 """
                 INSERT INTO public.v2_pet_messages (
@@ -1115,9 +1622,35 @@ def chat_with_pet(
             assert pet_msg_row is not None
             pet_message_id = int(pet_msg_row["id"])
 
+    enriched_updated = enrich_pet_row(updated_pet)
+
+    golden_fortune_insight: str | None = None
+    if leveled_up:
+        milestone = generate_golden_fortune_insight(enriched_updated, facts)
+        golden_fortune_insight = milestone["insight"]
+        try:
+            with get_db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_pet_messages (
+                            pet_id, owner_id, role, content, used_fallback, saved_fact_id
+                        )
+                        VALUES (%s, %s, 'pet', %s, %s, NULL)
+                        """,
+                        (
+                            pet_id,
+                            owner_id,
+                            golden_fortune_insight,
+                            bool(milestone["used_fallback"]),
+                        ),
+                    )
+        except Exception as exc:
+            logger.warning("Could not persist chat level-up Golden Fortune Insight: %s", exc)
+
     return {
         "reply": ai_result["reply"],
-        "pet": enrich_pet_row(updated_pet),
+        "pet": enriched_updated,
         "saved_fact": saved_fact,
         "used_fallback": bool(ai_result["used_fallback"]),
         "is_lucky_insight": bool(ai_result["is_lucky_insight"]),
@@ -1125,13 +1658,17 @@ def chat_with_pet(
         "insight_chance_percent": ai_result["insight_chance_percent"],
         "care_penalty_active": bool(ai_result["care_penalty_active"]),
         "wisdom_tier": ai_result["wisdom_tier"],
+        "current_period": ai_result["current_period"],
+        "day_night_bonus_active": bool(ai_result["day_night_bonus_active"]),
+        "leveled_up": leveled_up,
+        "golden_fortune_insight": golden_fortune_insight,
         "user_message_id": user_message_id,
         "pet_message_id": pet_message_id,
     }
 
 
 # -----------------------------------------------------------------------------
-# 6. Care Logs & Sanctuary Export
+# 7. Care Logs & Sanctuary Export
 # -----------------------------------------------------------------------------
 @app.get("/pets/{pet_id}/logs", tags=["Logs"])
 def list_pet_logs(
@@ -1165,9 +1702,11 @@ def list_pet_logs(
 def export_sanctuary(
     owner_id: str = Depends(get_current_user_id),
 ) -> Response:
-    """Return a downloadable JSON snapshot of all owner pets, facts, and counts."""
+    """Return a downloadable JSON snapshot of all owner profile, pets, facts, and counts."""
     with get_db() as conn:
         with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+
             cur.execute(
                 "SELECT * FROM public.v2_pets WHERE owner_id = %s ORDER BY combo_id ASC",
                 (owner_id,),
@@ -1228,10 +1767,13 @@ def export_sanctuary(
 
     snapshot = {
         "exported_at": datetime.now(timezone.utc).isoformat(),
-        "app": "Tama-Neko 2.1 — Realistic Lucky Pet Sanctuary",
+        "app": "Tama-Neko: Lucky Tails Sanctuary (v2.2)",
         "owner_id": owner_id,
+        "profile": profile,
         "summary": {
             "pet_count": len(exported_pets),
+            "lucky_coins": int(profile.get("lucky_coins") or 0),
+            "checkin_streak": int(profile.get("checkin_streak") or 0),
             "catalog_total": TOTAL_COMBINATIONS,
             "max_level": MAX_PET_LEVEL,
             "collection_percent": round((len(exported_pets) / TOTAL_COMBINATIONS) * 100, 2),
@@ -1249,6 +1791,6 @@ def export_sanctuary(
         content=body,
         media_type="application/json",
         headers={
-            "Content-Disposition": 'attachment; filename="tama-neko-2-sanctuary-export.json"'
+            "Content-Disposition": 'attachment; filename="lucky-tails-sanctuary-export.json"'
         },
     )
