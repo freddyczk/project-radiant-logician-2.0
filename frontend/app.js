@@ -15,7 +15,7 @@
 
   const API_BASE =
   window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
-    ? "http://127.0.0.1:8000"
+    ? "http://127.0.0.1:8001"
     : "https://tama-neko-2.onrender.com";
   const TOKEN_KEY = "tn2_token";
   const BGM_VIDEO_ID = "Q6k9KFbv6jM";
