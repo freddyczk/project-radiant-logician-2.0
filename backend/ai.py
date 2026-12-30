@@ -2,8 +2,8 @@
 
 Core rules:
 1. No magic, spells, horoscopes, or superstition — ever.
-2. Lucky Insight probability scales linearly from 1/88 (~1.14%) at Level 1
-   up to 1/8 (12.5%) at Level 88.
+2. Lucky Insight probability scales linearly from 1/8 (~12.5%) at Level 1
+   up to 1/3 (33.33%) at Level 88.
 3. Care/Bond Penalty: if bond/affinity < 35 (neglected), effective Lucky Insight
    probability is cut in half and the wisdom tier downgrades to a very brief,
    simple 1-sentence practical hint.
@@ -87,7 +87,7 @@ _SPECIES_SOUND_PREFIX: dict[str, str] = {
 def compute_insight_probability(level: int, affinity: int) -> dict[str, Any]:
     """Compute Lucky Insight odds from Level (1..88) and Care/Bond affinity (0..100).
 
-    - Linear progression from 1/88 (~1.14%) at Level 1 to 1/8 (12.5%) at Level 88.
+    - Linear progression from 1/8 (~12.5%) at Level 1 to 1/3 (33.33%) at Level 88.
     - If affinity < 35, effective probability is halved and wisdom downgrades to
       `brief_hint`.
     """

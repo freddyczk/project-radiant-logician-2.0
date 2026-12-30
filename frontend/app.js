@@ -851,7 +851,7 @@
 
     el["pet-rename-input"].value = pet.name;
 
-    // Level (LV. X / 88) & Lucky Insight Odds (1/88 -> 1/8)
+    // Level (LV. X / 88) & Lucky Insight Odds (1/8 -> 1/3)
     const computedOdds = window.TamaCatalog.computeInsightOdds(level, affinity);
     const oddsLabel = pet.insight_chance_label || computedOdds.label;
     const lowBond =
