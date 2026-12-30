@@ -28,6 +28,9 @@
     activeDashboard: "sanctuary", // "sanctuary" | "world" | "profile"
     selectedWorldCountry: "MY",
     agePreviewStage: "", // "" (real auto age) | "infant"|"kid"|"teen"|"rookie"|"mature"
+    guestCarouselIndex: 0,
+    guestCarouselTimer: null,
+    levelupSnapshot: null,
     supabaseClient: null,
     recoveryAccessToken: null,
     profile: null,
@@ -113,8 +116,20 @@
       "dashboard-sanctuary",
       "dashboard-world",
       "dashboard-profile",
-      // Auth & PDPA Consent
+      // Auth, Guest Preview Carousel & PDPA Consent
       "auth-view",
+      "auth-card",
+      "guest-preview-card",
+      "guest-carousel-counter",
+      "btn-guest-prev",
+      "btn-guest-next",
+      "guest-carousel-svg",
+      "guest-carousel-name",
+      "guest-carousel-region",
+      "guest-carousel-period",
+      "guest-carousel-meaning",
+      "guest-carousel-dots",
+      "btn-guest-cta-signup",
       "auth-tab-login",
       "auth-tab-signup",
       "auth-form",
@@ -303,12 +318,17 @@
       "wish-reveal-coins",
       "wish-reveal-list",
       "btn-ok-wish-reveal",
-      // Golden Level-Up Modal
+      // Full-Screen Golden Level-Up Overlay
       "levelup-modal",
       "levelup-modal-title",
       "btn-close-levelup",
       "levelup-pet-preview",
+      "levelup-gender-badge",
+      "levelup-level-badge",
+      "levelup-species-badge",
+      "levelup-age-badge",
       "levelup-insight-text",
+      "btn-save-fortune-card",
       "btn-ok-levelup",
       // Confirm Release Modal
       "confirm-release-modal",
@@ -1356,6 +1376,113 @@
   // ==========================================================================
   // View Switching & Auth Flows
   // ==========================================================================
+  // ==========================================================================
+  // Guest Preview Hook (12 SEA & East Asia Species Carousel on Auth Screen)
+  // ==========================================================================
+  function renderGuestCarousel() {
+    const speciesList = window.TamaCatalog.getSpeciesList();
+    if (!speciesList.length || !el["guest-carousel-svg"]) return;
+
+    const total = speciesList.length;
+    state.guestCarouselIndex = ((state.guestCarouselIndex % total) + total) % total;
+    const sp = speciesList[state.guestCarouselIndex];
+    const spId = sp.id || sp.key;
+    const defaults = window.TamaCatalog.getDefaultTraitsForSpecies(spId);
+
+    el["guest-carousel-counter"].textContent = `${state.guestCarouselIndex + 1} / ${total}`;
+    el["guest-carousel-svg"].innerHTML = window.renderPetSVG(
+      spId,
+      defaults.trait_primary,
+      defaults.trait_secondary,
+      defaults.trait_tertiary,
+      defaults.collar_color,
+      204,
+      { gender: state.guestCarouselIndex % 2 === 0 ? "female" : "male", stage: "mature" }
+    );
+    el["guest-carousel-name"].textContent = sp.name || sp.label;
+    el["guest-carousel-region"].textContent = sp.region || "SEA & East Asia";
+
+    if (sp.active_period === "balanced") {
+      el["guest-carousel-period"].textContent = "☯ Balanced (+12.5% All-Day)";
+    } else if (sp.active_period === "night") {
+      el["guest-carousel-period"].textContent = "🌙 Night Affinity (+25%)";
+    } else {
+      el["guest-carousel-period"].textContent = "☀ Day Affinity (+25%)";
+    }
+
+    el["guest-carousel-meaning"].textContent = sp.modern_meaning || sp.lucky_story || "";
+
+    const dotsWrap = el["guest-carousel-dots"];
+    dotsWrap.textContent = "";
+    speciesList.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "guest-dot-btn";
+      if (idx === state.guestCarouselIndex) btn.classList.add("active");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(idx === state.guestCarouselIndex));
+      btn.title = item.name || item.label;
+      // Short crisp display name inside compact 12-species strip
+      const shortName = String(item.name || item.label)
+        .replace('Orange Tabby "Oyen"', "Oyen")
+        .replace("Calico Maneki Cat", "Maneki")
+        .replace("Koi / Ryukin Goldfish", "Koi Fish")
+        .replace("Pembroke Corgi", "Corgi")
+        .replace("Scottish Fold", "Fold Cat")
+        .replace("Golden Arowana", "Arowana")
+        .replace("Sugar Glider", "Glider")
+        .replace("Pygmy Hedgehog", "Hedgehog")
+        .replace("Star Tortoise", "Tortoise")
+        .replace("Lop Rabbit", "Rabbit")
+        .replace("Shiba Inu", "Shiba")
+        .replace("Pomeranian", "Pom");
+      btn.textContent = shortName;
+      btn.addEventListener("click", () => {
+        state.guestCarouselIndex = idx;
+        renderGuestCarousel();
+        restartGuestCarouselAuto();
+      });
+      dotsWrap.appendChild(btn);
+    });
+  }
+
+  function stepGuestCarousel(delta) {
+    state.guestCarouselIndex += delta;
+    renderGuestCarousel();
+    restartGuestCarouselAuto();
+  }
+
+  function stopGuestCarouselAuto() {
+    if (state.guestCarouselTimer) {
+      window.clearInterval(state.guestCarouselTimer);
+      state.guestCarouselTimer = null;
+    }
+  }
+
+  function restartGuestCarouselAuto() {
+    stopGuestCarouselAuto();
+    if (!el["auth-view"] || el["auth-view"].classList.contains("hidden")) return;
+    state.guestCarouselTimer = window.setInterval(() => {
+      if (!el["auth-view"].classList.contains("hidden")) {
+        state.guestCarouselIndex += 1;
+        renderGuestCarousel();
+      }
+    }, 5500);
+  }
+
+  function handleGuestCtaSignup() {
+    setAuthMode("signup");
+    if (el["auth-card"]) {
+      el["auth-card"].classList.remove("auth-card-pulse");
+      void el["auth-card"].offsetWidth;
+      el["auth-card"].classList.add("auth-card-pulse");
+      el["auth-card"].scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (el["auth-email"]) {
+      el["auth-email"].focus();
+    }
+  }
+
   function switchToAuthView() {
     el["auth-view"].classList.remove("hidden");
     el["app-view"].classList.add("hidden");
@@ -1367,9 +1494,12 @@
     closeReleaseModal();
     closeAccountModal();
     closeLevelupModal();
+    renderGuestCarousel();
+    restartGuestCarouselAuto();
   }
 
   function switchToAppView() {
+    stopGuestCarouselAuto();
     el["auth-view"].classList.add("hidden");
     el["app-view"].classList.remove("hidden");
     el["header-auth-actions"].classList.remove("hidden");
@@ -2013,26 +2143,127 @@
     renderActivePetPanel();
   }
 
+  function playGoldenChime() {
+    if (state.bgm && state.bgm.muted) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime + 0.03;
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5]; // Soft Cmaj9 pentatonic chime
+
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.095;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.085, start + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 1.2);
+      });
+
+      window.setTimeout(() => {
+        try {
+          ctx.close();
+        } catch (_) {
+          // Ignore close error.
+        }
+      }, 2200);
+    } catch (_) {
+      // Gracefully ignore if browser blocks autoplay AudioContext.
+    }
+  }
+
   function openLevelupModal(pet, goldenInsight) {
     if (!pet || !goldenInsight) return;
     const gMeta = getGenderMeta(pet);
     const ageInfo = getPetAgeInfo(pet);
-    el["levelup-modal-title"].textContent = `${pet.name} ${gMeta.symbol} Reached LV. ${getPetLevel(pet)}!`;
+    const level = getPetLevel(pet);
+    const spInfo = window.TamaCatalog.getSpeciesInfo(pet.species);
+    const speciesLabel =
+      (pet.labels && pet.labels.species) || (spInfo && spInfo.name) || pet.species;
+    const collar = pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR;
+
+    state.levelupSnapshot = {
+      pet,
+      petName: pet.name,
+      level,
+      maxLevel: window.TamaCatalog.MAX_PET_LEVEL,
+      speciesLabel,
+      ageDisplay: ageInfo.display_label,
+      stageKey: ageInfo.stage_key,
+      genderKey: gMeta.key,
+      genderSymbol: gMeta.symbol,
+      collarColor: collar,
+      insight: goldenInsight,
+    };
+
+    el["levelup-modal-title"].textContent = `${pet.name} Reached LV. ${level}!`;
+    el["levelup-gender-badge"].textContent = gMeta.symbol;
+    el["levelup-gender-badge"].className = `gender-pill ${gMeta.cls}`;
+    el["levelup-level-badge"].textContent = `LV. ${level} / ${window.TamaCatalog.MAX_PET_LEVEL}`;
+    el["levelup-species-badge"].textContent = speciesLabel;
+    el["levelup-age-badge"].textContent = ageInfo.display_label;
+
+    // Exact SVG matching real-time age stage, gender, coat, pattern, collar, accessory
     el["levelup-pet-preview"].innerHTML = window.renderPetSVG(
       pet.species,
       pet.trait_primary,
       pet.trait_secondary,
       pet.trait_tertiary,
-      pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
-      116,
+      collar,
+      236,
       { gender: gMeta.key, stage: ageInfo.stage_key }
     );
     el["levelup-insight-text"].textContent = goldenInsight;
     el["levelup-modal"].classList.remove("hidden");
+    playGoldenChime();
   }
 
   function closeLevelupModal() {
     el["levelup-modal"].classList.add("hidden");
+  }
+
+  async function handleSaveFortuneCard() {
+    const snap = state.levelupSnapshot;
+    if (!snap || !window.FortuneCardExporter) return;
+
+    el["btn-save-fortune-card"].disabled = true;
+    el["btn-save-fortune-card"].textContent = "🎨 Creating PNG…";
+    try {
+      const svgMarkup = window.renderPetSVG(
+        snap.pet.species,
+        snap.pet.trait_primary,
+        snap.pet.trait_secondary,
+        snap.pet.trait_tertiary,
+        snap.collarColor,
+        420,
+        { gender: snap.genderKey, stage: snap.stageKey }
+      );
+      const fileName = await window.FortuneCardExporter.downloadFortuneCardPNG({
+        petName: snap.petName,
+        level: snap.level,
+        maxLevel: snap.maxLevel,
+        speciesLabel: snap.speciesLabel,
+        ageDisplay: snap.ageDisplay,
+        genderKey: snap.genderKey,
+        insight: snap.insight,
+        svgMarkup,
+      });
+      showToast(`Saved ${fileName} — ready for WhatsApp & Instagram!`, "success", 4800);
+    } catch (err) {
+      showToast(err.message || "Could not export Fortune Card PNG.", "error");
+    } finally {
+      el["btn-save-fortune-card"].disabled = false;
+      el["btn-save-fortune-card"].textContent = "📸 Save Fortune Card (PNG)";
+    }
   }
 
   async function handleRenameSubmit(event) {
@@ -3392,6 +3623,11 @@
     el["btn-bgm-toggle"].addEventListener("click", handleBgmMuteToggle);
     el["bgm-volume-slider"].addEventListener("input", handleBgmVolumeChange);
 
+    // Guest Preview Carousel (12 SEA & East Asia Species)
+    el["btn-guest-prev"].addEventListener("click", () => stepGuestCarousel(-1));
+    el["btn-guest-next"].addEventListener("click", () => stepGuestCarousel(1));
+    el["btn-guest-cta-signup"].addEventListener("click", handleGuestCtaSignup);
+
     // Auth, Forgot Password & Legal Notice
     el["auth-tab-login"].addEventListener("click", () => setAuthMode("login"));
     el["auth-tab-signup"].addEventListener("click", () => setAuthMode("signup"));
@@ -3430,9 +3666,10 @@
       if (event.target === el["legal-modal"]) closeLegalModal();
     });
 
-    // Golden Level-Up Modal
+    // Full-Screen Golden Level-Up Overlay + Save Fortune Card PNG
     el["btn-close-levelup"].addEventListener("click", closeLevelupModal);
     el["btn-ok-levelup"].addEventListener("click", closeLevelupModal);
+    el["btn-save-fortune-card"].addEventListener("click", handleSaveFortuneCard);
     el["levelup-modal"].addEventListener("click", (event) => {
       if (event.target === el["levelup-modal"]) closeLevelupModal();
     });

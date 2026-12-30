@@ -114,102 +114,151 @@
 
   <main class="sanctuary-shell">
     <!-- =========================================================
-         AUTH VIEW (Welcome Gate + Forgot Password + MY PDPA Sign-Up)
+         AUTH VIEW (12-Species Guest Preview Hook + Auth Gate)
     ========================================================== -->
     <section id="auth-view" class="auth-view">
-      <div class="rpg-panel auth-card">
-        <div class="auth-logo-wrap">
-          <img
-            src="assets/logo.jpg"
-            alt="Tama-Neko: Lucky Tails Sanctuary"
-            class="auth-logo-img"
-          >
-        </div>
+      <div class="auth-layout-grid">
+        <!-- Interactive 12-Species Guest Preview Carousel -->
+        <aside id="guest-preview-card" class="rpg-panel guest-preview-card" aria-label="Preview 12 SEA and East Asia lucky companions">
+          <div class="guest-preview-top">
+            <span class="pixel-badge badge-emerald">🌏 12 SEA &amp; EAST ASIA SPECIES</span>
+            <span id="guest-carousel-counter" class="pixel-chip">1 / 12</span>
+          </div>
 
-        <h2 class="auth-heading">Welcome to Lucky Tails Sanctuary</h2>
-        <p class="auth-lead">
-          Welcome 12 real-life SEA &amp; East Asia lucky companions via the Wishing Bowl, raise their 8 Lucky Traits across 5 real-time growth stages, and gather rare grounded insights up to Level 88.
-        </p>
+          <div class="guest-carousel-stage">
+            <button id="btn-guest-prev" type="button" class="carousel-nav-btn" aria-label="Previous lucky companion">
+              ◀
+            </button>
 
-        <div class="auth-tabs" role="tablist" aria-label="Account mode">
-          <button id="auth-tab-login" type="button" class="auth-tab active" role="tab" aria-selected="true">
-            Log In
-          </button>
-          <button id="auth-tab-signup" type="button" class="auth-tab" role="tab" aria-selected="false">
-            Sign Up
-          </button>
-        </div>
+            <div class="guest-stage-meadow">
+              <div class="studio-sun-glow" aria-hidden="true"></div>
+              <div id="guest-carousel-svg" class="guest-carousel-svg"></div>
+              <div class="guest-grass-disc" aria-hidden="true"></div>
+            </div>
 
-        <form id="auth-form" class="auth-form" novalidate>
-          <div class="field-group">
-            <label for="auth-email">Email Address</label>
-            <input
-              id="auth-email"
-              type="email"
-              autocomplete="email"
-              placeholder="you@luckytails.dev"
-              required
+            <button id="btn-guest-next" type="button" class="carousel-nav-btn" aria-label="Next lucky companion">
+              ▶
+            </button>
+          </div>
+
+          <div class="guest-species-info">
+            <h3 id="guest-carousel-name" class="guest-species-name">Calico Maneki Cat</h3>
+            <div class="guest-species-badges">
+              <span id="guest-carousel-region" class="pixel-badge badge-gold">Japan &amp; Southeast Asia</span>
+              <span id="guest-carousel-period" class="lore-tag">☯ Balanced (+12.5% All-Day)</span>
+            </div>
+            <p id="guest-carousel-meaning" class="guest-species-meaning">
+              Balanced goodwill, welcoming energy, and spotting everyday opportunities day or night.
+            </p>
+          </div>
+
+          <div id="guest-carousel-dots" class="guest-carousel-dots" role="tablist" aria-label="Choose a lucky species to preview"></div>
+
+          <div class="guest-cta-banner">
+            <p class="guest-cta-text">
+              Sign up free to claim <strong>88 Lucky Gold Coins</strong> and adopt your companion.
+            </p>
+            <button id="btn-guest-cta-signup" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
+              🪙 Claim 88 Lucky Gold Coins &amp; Sign Up ▶
+            </button>
+          </div>
+        </aside>
+
+        <!-- Welcome Login / Sign-Up Card -->
+        <div id="auth-card" class="rpg-panel auth-card">
+          <div class="auth-logo-wrap">
+            <img
+              src="assets/logo.jpg"
+              alt="Tama-Neko: Lucky Tails Sanctuary"
+              class="auth-logo-img"
             >
           </div>
 
-          <div class="field-group">
-            <div class="label-action-row">
-              <label for="auth-password">Password</label>
-              <button id="btn-forgot-password" type="button" class="link-btn">
-                Forgot Password?
-              </button>
-            </div>
-            <div class="password-wrap">
+          <h2 class="auth-heading">Welcome to Lucky Tails Sanctuary</h2>
+          <p class="auth-lead">
+            Welcome 12 real-life SEA &amp; East Asia lucky companions via the Wishing Bowl, raise their 8 Lucky Traits across 5 real-time growth stages, and gather rare grounded insights up to Level 88.
+          </p>
+
+          <div class="auth-tabs" role="tablist" aria-label="Account mode">
+            <button id="auth-tab-login" type="button" class="auth-tab active" role="tab" aria-selected="true">
+              Log In
+            </button>
+            <button id="auth-tab-signup" type="button" class="auth-tab" role="tab" aria-selected="false">
+              Sign Up
+            </button>
+          </div>
+
+          <form id="auth-form" class="auth-form" novalidate>
+            <div class="field-group">
+              <label for="auth-email">Email Address</label>
               <input
-                id="auth-password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="At least 6 characters"
-                minlength="6"
+                id="auth-email"
+                type="email"
+                autocomplete="email"
+                placeholder="you@luckytails.dev"
                 required
               >
-              <button
-                id="btn-toggle-password"
-                type="button"
-                class="btn-password-toggle"
-                aria-label="Toggle password visibility"
-                aria-pressed="false"
-              >
-                Show
-              </button>
             </div>
-          </div>
 
-          <!-- Mandatory UNCHECKED 18+ & Malaysian PDPA Consent Box (Sign-Up Only) -->
-          <div id="signup-consent-wrap" class="consent-box hidden">
-            <label class="consent-checkbox-label">
-              <input id="auth-consent-checkbox" type="checkbox">
-              <span>
-                I confirm that:
-                <strong>(a)</strong> I am <strong>18 years or older</strong>;
-                <strong>(b)</strong> I accept the
-                <button id="btn-open-legal-modal" type="button" class="link-btn inline-link">
-                  Terms of Use, Community Anti-Scam Rules, and Malaysian PDPA Privacy Notice
+            <div class="field-group">
+              <div class="label-action-row">
+                <label for="auth-password">Password</label>
+                <button id="btn-forgot-password" type="button" class="link-btn">
+                  Forgot Password?
                 </button>
-                (including what data is collected, that optional networking details are voluntary, and that cloud hosting uses Supabase/Render/Cloudflare outside Malaysia); and
-                <strong>(c)</strong> I acknowledge that Lucky Insights are for <strong>entertainment only</strong> and I will <strong>never share passwords, bank details, or transfer money</strong> to other users.
-              </span>
-            </label>
-          </div>
+              </div>
+              <div class="password-wrap">
+                <input
+                  id="auth-password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="At least 6 characters"
+                  minlength="6"
+                  required
+                >
+                <button
+                  id="btn-toggle-password"
+                  type="button"
+                  class="btn-password-toggle"
+                  aria-label="Toggle password visibility"
+                  aria-pressed="false"
+                >
+                  Show
+                </button>
+              </div>
+            </div>
 
-          <div id="auth-feedback" class="inline-alert hidden" role="alert"></div>
+            <!-- Mandatory UNCHECKED 18+ & Malaysian PDPA Consent Box (Sign-Up Only) -->
+            <div id="signup-consent-wrap" class="consent-box hidden">
+              <label class="consent-checkbox-label">
+                <input id="auth-consent-checkbox" type="checkbox">
+                <span>
+                  I confirm that:
+                  <strong>(a)</strong> I am <strong>18 years or older</strong>;
+                  <strong>(b)</strong> I accept the
+                  <button id="btn-open-legal-modal" type="button" class="link-btn inline-link">
+                    Terms of Use, Community Anti-Scam Rules, and Malaysian PDPA Privacy Notice
+                  </button>
+                  (including what data is collected, that optional networking details are voluntary, and that cloud hosting uses Supabase/Render/Cloudflare outside Malaysia); and
+                  <strong>(c)</strong> I acknowledge that Lucky Insights are for <strong>entertainment only</strong> and I will <strong>never share passwords, bank details, or transfer money</strong> to other users.
+                </span>
+              </label>
+            </div>
 
-          <button id="btn-auth-submit" type="submit" class="rpg-btn rpg-btn-gold rpg-btn-full">
-            Enter Lucky Tails Sanctuary ▶
-          </button>
-        </form>
+            <div id="auth-feedback" class="inline-alert hidden" role="alert"></div>
 
-        <p id="auth-api-note" class="auth-footer-note">
-          Tama-Neko: Lucky Tails Sanctuary ·
-          <button id="btn-footer-legal-modal" type="button" class="link-btn inline-link">
-            Terms &amp; Malaysian PDPA Notice
-          </button>
-        </p>
+            <button id="btn-auth-submit" type="submit" class="rpg-btn rpg-btn-gold rpg-btn-full">
+              Enter Lucky Tails Sanctuary ▶
+            </button>
+          </form>
+
+          <p id="auth-api-note" class="auth-footer-note">
+            Tama-Neko: Lucky Tails Sanctuary ·
+            <button id="btn-footer-legal-modal" type="button" class="link-btn inline-link">
+              Terms &amp; Malaysian PDPA Notice
+            </button>
+          </p>
+        </div>
       </div>
     </section>
 
@@ -1060,27 +1109,48 @@
   </div>
 
   <!-- =========================================================
-       GOLDEN LEVEL-UP INSIGHT MODAL
+       FULL-SCREEN GOLDEN FORTUNE LEVEL-UP ILLUMINATION OVERLAY
   ========================================================== -->
-  <div id="levelup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-modal-title">
-    <div class="rpg-panel modal-dialog modal-confirm modal-golden">
-      <div class="modal-header">
-        <div>
-          <span class="pixel-badge badge-gold">★ LEVEL UP MILESTONE</span>
-          <h2 id="levelup-modal-title">Reached LV. 2!</h2>
-        </div>
-        <button id="btn-close-levelup" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close milestone">
-          ✕
-        </button>
+  <div id="levelup-modal" class="golden-fullscreen-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-modal-title">
+    <div class="golden-sunburst-rays" aria-hidden="true"></div>
+    <div class="golden-sparkles-layer" aria-hidden="true">
+      <span>✦</span><span>★</span><span>✨</span><span>✦</span><span>★</span>
+      <span>✨</span><span>✦</span><span>★</span><span>✨</span><span>✦</span>
+    </div>
+
+    <div class="golden-fullscreen-stage">
+      <button id="btn-close-levelup" type="button" class="rpg-btn rpg-btn-cream btn-golden-close" aria-label="Close level up celebration">
+        ✕
+      </button>
+
+      <div class="golden-celebration-header">
+        <span class="pixel-badge badge-gold golden-milestone-pill">★ GOLDEN FORTUNE LEVEL UP ★</span>
+        <h2 id="levelup-modal-title" class="golden-hero-title">Mochi Reached LV. 2!</h2>
       </div>
-      <div class="confirm-body">
-        <div id="levelup-pet-preview" class="release-pet-preview"></div>
-        <p class="golden-insight-label">✨ Golden Fortune Insight</p>
+
+      <div class="golden-medallion-wrap">
+        <div class="golden-medallion-ring" aria-hidden="true"></div>
+        <div id="levelup-pet-preview" class="golden-pet-stage"></div>
+      </div>
+
+      <div class="golden-pet-badges-row">
+        <span id="levelup-gender-badge" class="gender-pill gender-female">♀</span>
+        <span id="levelup-level-badge" class="pixel-badge badge-level golden-level-chip">LV. 2 / 88</span>
+        <span id="levelup-species-badge" class="pixel-badge badge-emerald">Calico Maneki Cat</span>
+        <span id="levelup-age-badge" class="pixel-badge badge-sky">Age: 0 days · Infant</span>
+      </div>
+
+      <div class="rpg-panel golden-insight-card">
+        <p class="golden-insight-label">✨ Golden Lucky Insight</p>
         <p id="levelup-insight-text" class="golden-insight-text"></p>
       </div>
-      <div class="confirm-footer">
+
+      <div class="golden-actions-row">
+        <button id="btn-save-fortune-card" type="button" class="rpg-btn rpg-btn-emerald">
+          📸 Save Fortune Card (PNG)
+        </button>
         <button id="btn-ok-levelup" type="button" class="rpg-btn rpg-btn-gold">
-          Wonderful! ★
+          Continue to Sanctuary ★
         </button>
       </div>
     </div>
@@ -1289,6 +1359,7 @@
   <script src="catalogClient.js"></script>
   <script src="petRenderer.js"></script>
   <script src="avatarRenderer.js"></script>
+  <script src="fortuneCard.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
