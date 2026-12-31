@@ -60,31 +60,31 @@
           id="btn-preview-day-night"
           type="button"
           class="api-status-pill"
-          title="Visual preview only — Lucky Insight Day/Night bonuses always use real GMT+8 time"
+          title="Preview Day or Night look (bonuses follow live time)"
         >
           <span id="preview-daynight-icon">☀</span>
           <span id="preview-daynight-text">Preview Night</span>
         </button>
 
-        <button id="api-status-badge" type="button" class="api-status-pill" title="Click to check sanctuary connection">
+        <button id="api-status-badge" type="button" class="api-status-pill" title="Check connection">
           <span id="api-status-dot" class="status-dot status-checking"></span>
           <span id="api-status-text">Connecting…</span>
         </button>
 
         <div id="header-auth-actions" class="header-auth-actions hidden">
-          <span id="header-coins-pill" class="coins-pill" title="Lucky Gold Coins balance">
+          <span id="header-coins-pill" class="coins-pill" title="Lucky Coins">
             🪙 <span id="header-coins-count">88</span>
           </span>
-          <button id="btn-daily-checkin" type="button" class="rpg-btn rpg-btn-emerald rpg-btn-sm" title="Claim +8 Lucky Coins once per GMT+8 day (+18 bonus on 7-day streak)">
+          <button id="btn-daily-checkin" type="button" class="rpg-btn rpg-btn-emerald rpg-btn-sm" title="Claim +8 Coins daily (+18 on a 7-day streak)">
             🎁 Check In (+8)
           </button>
           <button id="btn-open-adopt" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm">
             🪙 Wishing Bowl
           </button>
-          <button id="btn-export-sanctuary" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
+          <button id="btn-export-sanctuary" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm" title="Export Save Data">
             Export
           </button>
-          <button id="btn-open-account-modal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm" title="Privacy, PDPA & Account Settings">
+          <button id="btn-open-account-modal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm" title="Privacy & Data">
             Privacy
           </button>
           <button id="btn-logout" type="button" class="rpg-btn rpg-btn-soft rpg-btn-sm">
@@ -119,9 +119,9 @@
     <section id="auth-view" class="auth-view">
       <div class="auth-layout-grid">
         <!-- Interactive 12-Species Guest Preview Carousel -->
-        <aside id="guest-preview-card" class="rpg-panel guest-preview-card" aria-label="Preview 12 SEA and East Asia lucky companions">
+        <aside id="guest-preview-card" class="rpg-panel guest-preview-card" aria-label="Preview 12 lucky companions of Kounkaie">
           <div class="guest-preview-top">
-            <span class="pixel-badge badge-emerald">🌏 12 SEA &amp; EAST ASIA SPECIES</span>
+            <span class="pixel-badge badge-emerald">🐾 12 LUCKY COMPANIONS</span>
             <span id="guest-carousel-counter" class="pixel-chip">1 / 12</span>
           </div>
 
@@ -144,22 +144,22 @@
           <div class="guest-species-info">
             <h3 id="guest-carousel-name" class="guest-species-name">Calico Maneki Cat</h3>
             <div class="guest-species-badges">
-              <span id="guest-carousel-region" class="pixel-badge badge-gold">Japan &amp; Southeast Asia</span>
-              <span id="guest-carousel-period" class="lore-tag">☯ Balanced (+12.5% All-Day)</span>
+              <span id="guest-carousel-region" class="pixel-badge badge-gold">Japan</span>
+              <span id="guest-carousel-period" class="lore-tag">☯ All-Day Charm</span>
             </div>
             <p id="guest-carousel-meaning" class="guest-species-meaning">
-              Balanced goodwill, welcoming energy, and spotting everyday opportunities day or night.
+              Warm, welcoming, and always waving good luck your way—day or night.
             </p>
           </div>
 
-          <div id="guest-carousel-dots" class="guest-carousel-dots" role="tablist" aria-label="Choose a lucky species to preview"></div>
+          <div id="guest-carousel-dots" class="guest-carousel-dots" role="tablist" aria-label="Choose a lucky companion to preview"></div>
 
           <div class="guest-cta-banner">
             <p class="guest-cta-text">
-              Sign up free to claim <strong>88 Lucky Gold Coins</strong> and adopt your companion.
+              Start free with <strong>88 Lucky Coins</strong> and meet your first companion.
             </p>
             <button id="btn-guest-cta-signup" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
-              🪙 Claim 88 Lucky Gold Coins &amp; Sign Up ▶
+              🪙 Start Free (+88 Coins)
             </button>
           </div>
         </aside>
@@ -177,7 +177,7 @@
           <h2 class="auth-heading">Welcome to Tama-Neko 2</h2>
           <p class="auth-world-subtitle">Kounkaie</p>
           <p class="auth-lead">
-            Welcome 12 real-life SEA &amp; East Asia lucky companions via the Wishing Bowl, raise their 8 Lucky Traits across 5 real-time growth stages, and gather rare grounded insights up to Level 88.
+            Adopt lucky companions, watch them grow, and collect daily fortunes.
           </p>
 
           <div class="auth-tabs" role="tablist" aria-label="Account mode">
@@ -191,12 +191,12 @@
 
           <form id="auth-form" class="auth-form" novalidate>
             <div class="field-group">
-              <label for="auth-email">Email Address</label>
+              <label for="auth-email">Email</label>
               <input
                 id="auth-email"
                 type="email"
                 autocomplete="email"
-                placeholder="you@kounkaie.app"
+                placeholder="player@kounkaie.app"
                 required
               >
             </div>
@@ -229,19 +229,16 @@
               </div>
             </div>
 
-            <!-- Mandatory UNCHECKED 18+ & Malaysian PDPA Consent Box (Sign-Up Only) -->
+            <!-- Terms & Privacy Consent Box (Sign-Up Only, Unchecked by Default) -->
             <div id="signup-consent-wrap" class="consent-box hidden">
               <label class="consent-checkbox-label">
                 <input id="auth-consent-checkbox" type="checkbox">
                 <span>
-                  I confirm that:
-                  <strong>(a)</strong> I am <strong>18 years or older</strong>;
-                  <strong>(b)</strong> I accept the
+                  I meet the minimum age required in my region and agree to the
                   <button id="btn-open-legal-modal" type="button" class="link-btn inline-link">
-                    Terms of Use, Community Anti-Scam Rules, and Malaysian PDPA Privacy Notice
-                  </button>
-                  (including what data is collected, that optional networking details are voluntary, and that cloud hosting uses Supabase/Render/Cloudflare outside Malaysia); and
-                  <strong>(c)</strong> I acknowledge that Lucky Insights are for <strong>entertainment only</strong> and I will <strong>never share passwords, bank details, or transfer money</strong> to other users.
+                    Terms of Service &amp; Privacy Policy
+                  </button>.
+                  I know fortunes are just for fun and will keep my login and personal info private.
                 </span>
               </label>
             </div>
@@ -255,7 +252,7 @@
 
           <p class="auth-footer-note">
             <button id="btn-footer-legal-modal" type="button" class="link-btn inline-link">
-              Terms &amp; Malaysian PDPA Notice
+              Terms &amp; Privacy
             </button>
           </p>
         </div>
@@ -317,15 +314,15 @@
           <div id="sanctuary-cards" class="companions-rail"></div>
 
           <div id="sanctuary-empty" class="companions-empty hidden">
-            <p id="sanctuary-empty-text">No companions in your sanctuary yet! Toss Lucky Coins into the Wishing Bowl to welcome your first companion.</p>
+            <p id="sanctuary-empty-text">No companions yet—visit the Wishing Bowl to meet your first friend!</p>
             <button id="btn-empty-adopt" type="button" class="rpg-btn rpg-btn-gold">
-              🪙 Open Wishing Bowl
+              🪙 Visit Wishing Bowl
             </button>
           </div>
         </section>
 
         <!-- 2. CENTER HERO SUNLIT / MOONLIT HABITAT STAGE -->
-        <section id="active-pet-panel" class="habitat-stage-frame" aria-label="Sanctuary companion habitat">
+        <section id="active-pet-panel" class="habitat-stage-frame" aria-label="Companion meadow">
           <div class="habitat-sky-layer" aria-hidden="true">
             <div class="habitat-sun-disc"></div>
             <div class="habitat-moon-disc"></div>
@@ -345,10 +342,10 @@
           <div id="no-pet-stage" class="no-pet-stage hidden">
             <div class="rpg-panel no-pet-card">
               <span class="pixel-badge badge-emerald">TAMA-NEKO 2 · KOUNKAIE</span>
-              <h3>Your Sanctuary Meadow Is Ready!</h3>
-              <p>Choose from 12 SEA &amp; East Asia real-life lucky pets and toss Lucky Gold Coins into the Wishing Bowl to welcome your first companion.</p>
+              <h3>Your Meadow Awaits!</h3>
+              <p>Visit the Wishing Bowl to meet your first lucky companion and start your cozy journey.</p>
               <button id="btn-stage-adopt" type="button" class="rpg-btn rpg-btn-gold">
-                🪙 Adopt via Wishing Bowl
+                🪙 Visit Wishing Bowl
               </button>
             </div>
           </div>
@@ -386,10 +383,10 @@
 
               <div class="habitat-bottom-bar">
                 <p id="pet-appearance-summary" class="habitat-caption-pill"></p>
-                <label class="age-preview-control" title="Visual preview only — real pet age is tracked live from adoption date">
-                  <span>Preview Age Stage:</span>
-                  <select id="pet-age-preview-select" aria-label="Preview Age Stage (visual only)">
-                    <option value="">Real Age (Auto)</option>
+                <label class="age-preview-control" title="Preview growth stages (visual only)">
+                  <span>Preview Stage:</span>
+                  <select id="pet-age-preview-select" aria-label="Preview growth stage">
+                    <option value="">Auto (Real Age)</option>
                     <option value="infant">Infant (Wk 0–2)</option>
                     <option value="kid">Kid (Wk 2–5)</option>
                     <option value="teen">Teen (Wk 5–8)</option>
@@ -430,14 +427,14 @@
 
               <div class="hud-level-mood-row">
                 <span id="pet-fortune-level" class="pixel-badge badge-level">LV. 1 / 88</span>
-                <span id="pet-insight-odds" class="pixel-badge badge-gold" title="Chance of a rare practical insight (scales 1/88 to 1/8, boosted by Day/Night affinity)">
-                  Insight Odds: 1/88
+                <span id="pet-insight-odds" class="pixel-badge badge-gold" title="Chance of a daily fortune when chatting (1/88 to 1/8)">
+                  Fortune Odds: 1/88
                 </span>
               </div>
 
               <div class="hud-mood-row">
                 <span id="pet-mood-badge" class="mood-pill">Mood: Cheerful ♪</span>
-                <span id="pet-daynight-badge" class="daynight-affinity-pill">☯ Balanced Affinity</span>
+                <span id="pet-daynight-badge" class="daynight-affinity-pill">☯ All-Day Charm</span>
                 <span id="pet-low-bond-note" class="low-bond-note hidden">Low bond (&lt;35): odds halved</span>
               </div>
 
@@ -452,27 +449,27 @@
                 </div>
                 <div class="gauge-meta-row">
                   <span id="pet-level-xp-text" class="meta-counts">Next LV: 0 / 80 bond</span>
-                  <span id="pet-meta-counts" class="meta-counts">0 memories · 0 chats</span>
+                  <span id="pet-meta-counts" class="meta-counts">0 notes · 0 chats</span>
                 </div>
               </div>
 
-              <!-- Server-Validated Care Buttons (Feed +13, Play +8, Focus +6, Pet +3) -->
+              <!-- Care Buttons (Feed +13, Play +8, Focus +6, Pet +3) -->
               <div class="care-pad-grid" aria-label="Care actions">
-                <button id="btn-care-feed" type="button" class="rpg-btn care-btn care-feed" data-action="feed" title="Feed healthy meal (+13 bond, +Prosperous/Gentle trait XP, max 8/day GMT+8)">
+                <button id="btn-care-feed" type="button" class="rpg-btn care-btn care-feed" data-action="feed" title="Feed (+13 bond · up to 8/day)">
                   <span class="care-btn-main">🍎 Feed</span>
                   <span id="care-feed-sub" class="care-btn-sub">+13 · 8/8 left</span>
                 </button>
-                <button id="btn-care-play" type="button" class="rpg-btn care-btn care-play" data-action="play" title="Play (+8 bond, +Playful/Bold trait XP, 30-min rest every 3 plays)">
+                <button id="btn-care-play" type="button" class="rpg-btn care-btn care-play" data-action="play" title="Play (+8 bond · rests after 3 plays)">
                   <span class="care-btn-main">🪁 Play</span>
                   <span id="care-play-sub" class="care-btn-sub">+8 · 0/3 play</span>
                 </button>
-                <button id="btn-care-bless" type="button" class="rpg-btn care-btn care-train" data-action="bless" title="Focus (+6 bond, +Wise/Curious trait XP, 1-min cooldown)">
+                <button id="btn-care-bless" type="button" class="rpg-btn care-btn care-train" data-action="bless" title="Focus (+6 bond · 1m cooldown)">
                   <span class="care-btn-main">🌿 Focus</span>
                   <span id="care-focus-sub" class="care-btn-sub">+6 · Ready</span>
                 </button>
-                <button id="btn-care-pet" type="button" class="rpg-btn care-btn care-rest" data-action="pet" title="Gentle Pet (+3 bond, +Loyal/Charming trait XP, 5-sec bond cooldown)">
+                <button id="btn-care-pet" type="button" class="rpg-btn care-btn care-rest" data-action="pet" title="Pet (+3 bond · 5s bond cooldown)">
                   <span class="care-btn-main">💛 Pet</span>
-                  <span id="care-pet-sub" class="care-btn-sub">+3 · 5s bond</span>
+                  <span id="care-pet-sub" class="care-btn-sub">+3 · Ready</span>
                 </button>
               </div>
 
@@ -491,27 +488,27 @@
         </section>
 
         <!-- 2B. 8 LUCKY TRAITS PROGRESS PANEL (Lv. 1–30 each) -->
-        <section id="pet-traits-panel" class="rpg-panel traits-panel hidden" aria-label="8 Lucky Traits Progress">
+        <section id="pet-traits-panel" class="rpg-panel traits-panel hidden" aria-label="Lucky Traits">
           <div class="traits-panel-head">
             <div>
-              <h3>8 Lucky Traits</h3>
-              <p class="traits-panel-sub">Feed, Play, Focus, and Pet to earn Trait XP (Lv. 1–30 each). Primary trait gains bonus XP on every action.</p>
+              <h3>Lucky Traits</h3>
+              <p class="traits-panel-sub">Feed, Play, Focus, and Pet to level up traits (Lv. 1–30).</p>
             </div>
             <span id="pet-primary-trait-badge" class="pixel-badge badge-gold">★ Primary: Prosperous</span>
           </div>
           <div id="pet-traits-grid" class="traits-grid"></div>
         </section>
 
-        <!-- 3. TALK TO YOUR LUCKY PET DIALOGUE BOX -->
-        <section id="chat-panel" class="rpg-panel dialogue-box" aria-label="Talk to Your Lucky Pet">
+        <!-- 3. COMPANION CHAT DIALOGUE BOX -->
+        <section id="chat-panel" class="rpg-panel dialogue-box" aria-label="Companion Chat">
           <div class="dialogue-header">
             <div class="speaker-nameplate">
               <span class="speaker-gem" aria-hidden="true">◆</span>
-              <span id="chat-pet-name">Select a Companion</span>
+              <span id="chat-pet-name">Pick a Companion</span>
               <span id="chat-pet-gender" class="gender-sym gender-female hidden">♀</span>
             </div>
             <div class="dialogue-header-right">
-              <span class="pixel-badge badge-sky">Talk to Your Lucky Pet</span>
+              <span class="pixel-badge badge-sky">Companion Chat</span>
               <button id="btn-clear-chat" type="button" class="rpg-btn rpg-btn-soft rpg-btn-xs" disabled>
                 Clear Chat
               </button>
@@ -522,7 +519,7 @@
 
           <div id="chat-messages" class="dialogue-scroll" role="log" aria-live="polite">
             <div class="dialogue-empty">
-              Adopt or select a companion above to say hello, share your day, or listen for a rare grounded insight!
+              Pick a companion above to say hi or hear a lucky whisper!
             </div>
           </div>
 
@@ -536,7 +533,7 @@
               id="chat-input"
               type="text"
               maxlength="1000"
-              placeholder="Say hello, share your day, or ask your pet for a thought..."
+              placeholder="Say hello or share your day…"
               autocomplete="off"
               disabled
             >
@@ -546,16 +543,16 @@
           </form>
         </section>
 
-        <!-- 4. COLLAPSIBLE TABBED SANCTUARY NOTEBOOK (Memory Vault & Care Logs) -->
-        <section id="bottom-workspace" class="rpg-panel notebook-panel" aria-label="Sanctuary Notebook">
+        <!-- 4. COLLAPSIBLE JOURNAL (Memory Box & Activity Log) -->
+        <section id="bottom-workspace" class="rpg-panel notebook-panel" aria-label="Journal">
           <div class="notebook-bar">
             <div class="workspace-tabs" role="tablist">
               <button id="tab-btn-facts" type="button" class="notebook-tab active" role="tab" aria-selected="true" aria-controls="tab-panel-facts">
-                📖 Memory Vault
+                📖 Memory Box
                 <span id="facts-count-badge" class="pixel-chip">0</span>
               </button>
               <button id="tab-btn-logs" type="button" class="notebook-tab" role="tab" aria-selected="false" aria-controls="tab-panel-logs">
-                📜 Care Logs
+                📜 Activity Log
                 <span id="logs-count-badge" class="pixel-chip">0</span>
               </button>
             </div>
@@ -567,14 +564,14 @@
               aria-expanded="true"
               aria-controls="notebook-content"
             >
-              Hide Notebook ▴
+              Hide Journal ▴
             </button>
           </div>
 
           <div id="notebook-content" class="notebook-content">
             <div id="tab-panel-facts" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-facts">
               <div class="facts-controls">
-                <div id="fact-category-pills" class="pill-group" role="group" aria-label="Filter memories by category">
+                <div id="fact-category-pills" class="pill-group" role="group" aria-label="Filter notes by category">
                   <button type="button" class="filter-pill active" data-category="">All</button>
                   <button type="button" class="filter-pill" data-category="Hobby">Hobby</button>
                   <button type="button" class="filter-pill" data-category="Job">Job</button>
@@ -587,13 +584,13 @@
                   id="fact-search-input"
                   type="search"
                   class="input-pill"
-                  placeholder="Search memories…"
-                  aria-label="Search memory notes"
+                  placeholder="Search notes…"
+                  aria-label="Search notes"
                 >
               </div>
 
               <form id="add-fact-form" class="add-fact-form">
-                <select id="fact-category-select" aria-label="New memory category">
+                <select id="fact-category-select" aria-label="New note category">
                   <option value="Hobby">Hobby</option>
                   <option value="Job">Job</option>
                   <option value="Family">Family</option>
@@ -605,8 +602,8 @@
                   id="fact-detail-input"
                   type="text"
                   maxlength="240"
-                  placeholder="Save a personal note (e.g., Enjoys quiet morning tea before work)…"
-                  aria-label="New memory note detail"
+                  placeholder="Save a little note (e.g., Loves cozy morning tea)…"
+                  aria-label="New note"
                   required
                 >
                 <button id="btn-add-fact" type="submit" class="rpg-btn rpg-btn-emerald">
@@ -620,7 +617,7 @@
 
             <div id="tab-panel-logs" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-logs">
               <div class="logs-toolbar">
-                <p class="logs-hint">Latest 30 care and chat entries for your active companion.</p>
+                <p class="logs-hint">Recent care moments and chats.</p>
                 <button id="btn-refresh-logs" type="button" class="rpg-btn rpg-btn-cream rpg-btn-xs">
                   ↻ Refresh
                 </button>
@@ -633,116 +630,116 @@
       </div>
 
       <!-- =======================================================
-           DASHBOARD 2: FORTUNE WORLD (13-Country Map & Live Plaza Rooms)
+           DASHBOARD 2: FORTUNE WORLD (13-Region Map & Live Plazas)
       ======================================================== -->
-      <div id="dashboard-world" class="dashboard-pane hidden" aria-label="Fortune World Dashboard">
-        <!-- 2A. 13-Country Overworld Route Map View -->
+      <div id="dashboard-world" class="dashboard-pane hidden" aria-label="Fortune World">
+        <!-- 2A. 13-Region Overworld Map View -->
         <section id="world-map-view" class="rpg-panel world-hero-panel">
           <div class="world-header-row">
             <div>
-              <span class="pixel-badge badge-emerald">🌏 13 SEA &amp; EAST ASIA LANDMARK PLAZAS</span>
-              <h2>Fortune World Overworld Map</h2>
+              <span class="pixel-badge badge-emerald">🌏 FORTUNE WORLD · 13 PLAZAS</span>
+              <h2>Fortune World</h2>
               <p class="world-lead">
-                Click any glowing landmark pin to enter its live Plaza Room — meet online keepers &amp; companions, Pet-Friend Match daily, leave an anonymous Wish, or share opportunities on the Fortune Board!
+                Tap any landmark pin to hang out live, match pets, make a wish, or share good news.
               </p>
             </div>
             <div id="world-net-status-banner" class="world-net-pill">
-              <span id="world-net-status-text">Networking Card: Private (Opt-In Off)</span>
+              <span id="world-net-status-text">Player Card: Private</span>
               <button id="btn-world-goto-profile" type="button" class="rpg-btn rpg-btn-cream rpg-btn-xs">
-                Manage in My Profile
+                Edit in Profile
               </button>
             </div>
           </div>
 
           <div class="world-map-grid">
-            <div class="world-map-canvas overworld-map-canvas" role="region" aria-label="13-country SEA and East Asia illustrated overworld map">
+            <div class="world-map-canvas overworld-map-canvas" role="region" aria-label="Fortune World illustrated map">
               <div id="world-map-svg-layer" class="overworld-svg-layer" aria-hidden="true"></div>
               <div id="world-map-pins" class="world-map-pins"></div>
             </div>
 
             <aside class="world-sidebar">
               <div id="world-selected-region" class="world-region-card">
-                <span class="pixel-badge badge-gold">SELECTED LANDMARK PLAZA</span>
+                <span class="pixel-badge badge-gold">SELECTED PLAZA</span>
                 <h3 id="world-region-name">🇲🇾 Malaysia</h3>
                 <p id="world-region-hub" class="world-region-sub">Kek Lok Si Pagoda</p>
                 <p id="world-region-ambience" class="world-region-desc">
-                  Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.
+                  Hilltop lantern pagodas, warm breeze, and cozy plaza chats.
                 </p>
                 <div id="world-region-stats" class="world-region-stats">
-                  💬 0 Plaza Chats · 🏮 0 Wishes · 💼 0 Opportunities
+                  💬 0 Chats · 🏮 0 Wishes · 💼 0 Posts
                 </div>
                 <button id="btn-enter-plaza" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
-                  🚪 Enter Plaza Room ▶
+                  🚪 Enter Plaza ▶
                 </button>
               </div>
 
               <div class="world-preview-card">
                 <div class="world-preview-head">
-                  <strong>🤝 Live Plaza &amp; Pet-Friend Match</strong>
+                  <strong>🤝 Live Plaza &amp; Pet Match</strong>
                   <span class="pixel-badge badge-emerald">LIVE</span>
                 </div>
-                <p>See online keepers' avatars &amp; active pets, chat live, inspect opt-in Networking Cards, and Pet-Friend Match once/day for +13 to +33 bond + trait XP!</p>
+                <p>See players and pets live, chat together, and Pet-Friend Match daily for bonus bond.</p>
               </div>
 
               <div class="world-preview-card">
                 <div class="world-preview-head">
-                  <strong>🛡️ 2-Layer Community Safety Shield</strong>
-                  <span class="pixel-badge badge-sky">PROTECTED</span>
+                  <strong>🛡️ Friendly Plaza Rules</strong>
+                  <span class="pixel-badge badge-sky">SAFE</span>
                 </div>
-                <p>Plain-text only boards (no URLs, phone numbers, or bank/crypto info), 3 posts/day GMT+8 limit, and automatic hiding at 3 unique community reports.</p>
+                <p>Plain text only—skip links, private contact info, or money talk. Up to 3 board posts a day.</p>
               </div>
             </aside>
           </div>
 
           <!-- Quick Mobile-Friendly 13 Plaza Pills -->
-          <div id="world-plaza-quick-list" class="world-plaza-quick-list" aria-label="Quick select any of the 13 plazas"></div>
+          <div id="world-plaza-quick-list" class="world-plaza-quick-list" aria-label="Quick select a plaza"></div>
         </section>
 
-        <!-- 2B. Live Landmark Plaza Room (Presence + Public Chat + Dual Boards) -->
-        <section id="world-plaza-view" class="plaza-room-shell hidden" aria-label="Active Fortune World Plaza Room">
+        <!-- 2B. Live Landmark Plaza Room -->
+        <section id="world-plaza-view" class="plaza-room-shell hidden" aria-label="Active Plaza">
           <!-- Plaza Top Bar -->
           <div class="rpg-panel plaza-room-header">
             <div class="plaza-header-left">
               <button id="btn-exit-plaza" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
-                ← Back to 13-Country Map
+                ← Back to Map
               </button>
               <div>
                 <h2 id="plaza-room-title" class="plaza-room-title">🇲🇾 Malaysia · Kek Lok Si Pagoda</h2>
-                <p id="plaza-room-ambience" class="plaza-room-sub">Hilltop lantern pagodas and welcoming community spirit.</p>
+                <p id="plaza-room-ambience" class="plaza-room-sub">Hilltop lantern pagodas and cozy plaza chats.</p>
               </div>
             </div>
             <div class="plaza-header-badges">
               <span id="plaza-online-count" class="pixel-badge badge-emerald">● 1 Online</span>
-              <span id="plaza-realtime-badge" class="pixel-badge badge-sky">Live Sync</span>
+              <span id="plaza-realtime-badge" class="pixel-badge badge-sky">Live</span>
             </div>
           </div>
 
-          <!-- Online Visitors Presence Stage (Custom SVG Avatars + Active Pets) -->
+          <!-- Online Visitors Presence Stage -->
           <div class="rpg-panel plaza-presence-card">
             <div class="plaza-section-head">
               <div>
-                <h3>👥 Plaza Visitors Online</h3>
-                <p class="plaza-section-sub">Click any keeper to view their optional Networking Card &amp; send a daily <strong>Pet-Friend Match!</strong></p>
+                <h3>👥 Players Here</h3>
+                <p class="plaza-section-sub">Tap any player to view their Player Card or send a daily <strong>Pet-Friend Match!</strong></p>
               </div>
             </div>
             <div id="plaza-visitors-grid" class="plaza-visitors-grid"></div>
           </div>
 
-          <!-- 2-Column Live Plaza Chat + Dual Community Boards -->
+          <!-- 2-Column Live Plaza Chat + Dual Boards -->
           <div class="plaza-columns-grid">
             <!-- Left Column: Live Public Plaza Chat -->
-            <section class="rpg-panel plaza-chat-card" aria-label="Public Plaza Chat">
+            <section class="rpg-panel plaza-chat-card" aria-label="Plaza Chat">
               <div class="plaza-section-head">
                 <div>
-                  <h3>💬 Public Plaza Chat</h3>
-                  <p class="plaza-section-sub">Plain text only — links, phone numbers &amp; bank details are blocked automatically.</p>
+                  <h3>💬 Plaza Chat</h3>
+                  <p class="plaza-section-sub">Keep it friendly—plain text only.</p>
                 </div>
               </div>
 
               <div id="plaza-chat-error" class="inline-alert alert-error hidden" role="alert"></div>
 
               <div id="plaza-chat-messages" class="plaza-chat-scroll" role="log" aria-live="polite">
-                <div class="dialogue-empty">Welcome to the plaza! Say hello to fellow keepers.</div>
+                <div class="dialogue-empty">Say hi to kick off the chat!</div>
               </div>
 
               <form id="plaza-chat-form" class="plaza-chat-form">
@@ -750,7 +747,7 @@
                   id="plaza-chat-input"
                   type="text"
                   maxlength="500"
-                  placeholder="Say hello in this plaza (plain text only)…"
+                  placeholder="Say hi to the plaza…"
                   autocomplete="off"
                   required
                 >
@@ -760,20 +757,20 @@
               </form>
             </section>
 
-            <!-- Right Column: Anonymous Wishing Board & Fortune Opportunities Board -->
+            <!-- Right Column: Wishing Board & Fortune Board -->
             <section class="rpg-panel plaza-boards-card" aria-label="Wishing and Fortune Boards">
               <div class="board-tabs-bar" role="tablist">
                 <button id="btn-board-tab-wishing" type="button" class="board-tab-btn active" role="tab" aria-selected="true">
-                  🏮 Wishing Board (Anonymous)
+                  🏮 Wishing Board
                 </button>
                 <button id="btn-board-tab-fortune" type="button" class="board-tab-btn" role="tab" aria-selected="false">
-                  💼 Fortune Board (Opportunities)
+                  💼 Fortune Board
                 </button>
               </div>
 
               <div class="board-meta-strip">
-                <span id="board-daily-quota" class="pixel-badge badge-gold">3 / 3 posts left today (GMT+8)</span>
-                <span id="board-safety-note" class="board-safety-chip">🛡️ 2-Layer Safety Shield · Plain Text Only</span>
+                <span id="board-daily-quota" class="pixel-badge badge-gold">3 / 3 posts left today</span>
+                <span id="board-safety-note" class="board-safety-chip">🛡️ Plain Text · Kind Vibes Only</span>
               </div>
 
               <form id="board-post-form" class="board-post-form" novalidate>
@@ -785,12 +782,12 @@
                   id="board-content-input"
                   rows="3"
                   maxlength="400"
-                  placeholder="Write your anonymous wish (plain text only — never include links, phone numbers, IC, or bank details)…"
+                  placeholder="Make an anonymous wish (plain text only)…"
                   required
                 ></textarea>
                 <div id="board-error" class="inline-alert alert-error hidden" role="alert"></div>
                 <button id="btn-board-submit" type="submit" class="rpg-btn rpg-btn-emerald rpg-btn-full">
-                  🏮 Post Anonymous Wish
+                  🏮 Post Wish
                 </button>
               </form>
 
@@ -801,16 +798,16 @@
       </div>
 
       <!-- =======================================================
-           DASHBOARD 3: MY PROFILE (Avatar Builder, Networking Card & PDPA)
+           DASHBOARD 3: MY PROFILE (My Avatar, Player Card & Privacy)
       ======================================================== -->
-      <div id="dashboard-profile" class="dashboard-pane hidden" aria-label="My Profile Dashboard">
+      <div id="dashboard-profile" class="dashboard-pane hidden" aria-label="My Profile">
         <div class="profile-grid">
-          <!-- Left Column: Custom Kawaii SVG Avatar Builder -->
+          <!-- Left Column: Custom Avatar Builder -->
           <section class="rpg-panel profile-card">
             <div class="profile-card-head">
               <div>
-                <span class="pixel-badge badge-gold">CUSTOM KEEPER AVATAR</span>
-                <h2>My Sanctuary Avatar</h2>
+                <span class="pixel-badge badge-gold">PLAYER AVATAR</span>
+                <h2>My Avatar</h2>
               </div>
               <span id="profile-coins-summary" class="coins-pill">🪙 88 Coins</span>
             </div>
@@ -823,10 +820,10 @@
                   id="profile-display-name"
                   type="text"
                   maxlength="40"
-                  placeholder="Your sanctuary nickname…"
+                  placeholder="Your nickname…"
                 >
                 <p class="profile-helper-text">
-                  Shown on your profile card and (only if you opt in) on Fortune World.
+                  Shown on your Player Card and in Fortune World.
                 </p>
               </div>
             </div>
@@ -835,7 +832,7 @@
               <div class="avatar-control-group">
                 <span class="profile-field-label">Gender</span>
                 <div id="avatar-gender-options" class="avatar-chip-row"></div>
-                <p class="avatar-gender-hint">Hairstyles, attire, colors &amp; headgear adapt to gender.</p>
+                <p class="avatar-gender-hint">Styles and colors adapt to your pick.</p>
               </div>
 
               <div class="avatar-control-group">
@@ -866,7 +863,7 @@
               <div class="avatar-control-group">
                 <div class="avatar-label-row">
                   <span class="profile-field-label">Eyewear</span>
-                  <span class="avatar-layer-note">Combines freely with headgear</span>
+                  <span class="avatar-layer-note">Mix &amp; match with headgear</span>
                 </div>
                 <div id="avatar-eyewear-options" class="avatar-chip-row"></div>
               </div>
@@ -881,52 +878,52 @@
 
             <div class="profile-actions-row">
               <button id="btn-save-avatar" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
-                💾 Save Avatar &amp; Display Name
+                💾 Save Avatar
               </button>
             </div>
           </section>
 
-          <!-- Right Column: Optional Real-Life Fortune Networking Card + PDPA Controls -->
+          <!-- Right Column: Optional Player Card + Privacy & Data -->
           <div class="profile-right-stack">
             <section class="rpg-panel profile-card">
               <div class="profile-card-head">
                 <div>
-                  <span class="pixel-badge badge-emerald">100% OPTIONAL · OPT-IN ONLY</span>
-                  <h2>Fortune Networking Card</h2>
+                  <span class="pixel-badge badge-emerald">OPTIONAL</span>
+                  <h2>Player Card</h2>
                 </div>
               </div>
 
               <div class="safety-warning-banner" role="note">
-                🛡️ <strong>Safety Reminder:</strong> Never post your phone number, IC, home address, or financial details.
+                💡 <strong>Tip:</strong> Keep it public-friendly—skip private contact or financial info.
               </div>
 
               <label class="optin-toggle-row">
                 <input id="net-show-toggle" type="checkbox">
                 <span class="optin-toggle-text">
-                  <strong>Show on Fortune World</strong>
-                  <small>Off by default. Turn on only if you want other keepers to see your optional networking card.</small>
+                  <strong>Show my card in Fortune World</strong>
+                  <small>Off by default. Turn on anytime to share your card in plazas.</small>
                 </span>
               </label>
 
               <form id="networking-form" class="networking-form" novalidate>
                 <div class="net-two-col">
                   <div class="field-group">
-                    <label for="net-job-role">Job / Role</label>
-                    <input id="net-job-role" type="text" maxlength="80" placeholder="e.g., Product Designer, Student">
+                    <label for="net-job-role">Role</label>
+                    <input id="net-job-role" type="text" maxlength="80" placeholder="e.g., Designer, Student">
                   </div>
                   <div class="field-group">
                     <label for="net-industry">Industry</label>
-                    <input id="net-industry" type="text" maxlength="80" placeholder="e.g., FinTech, F&amp;B, Creative">
+                    <input id="net-industry" type="text" maxlength="80" placeholder="e.g., Games, Music, Tech">
                   </div>
                 </div>
 
                 <div class="net-two-col">
                   <div class="field-group">
-                    <label for="net-area-city">Area / City</label>
-                    <input id="net-area-city" type="text" maxlength="80" placeholder="e.g., Kuala Lumpur, Penang, SG">
+                    <label for="net-area-city">City / Region</label>
+                    <input id="net-area-city" type="text" maxlength="80" placeholder="e.g., Tokyo, London, KL">
                   </div>
                   <div class="field-group">
-                    <label for="net-goal">Networking Goal</label>
+                    <label for="net-goal">Looking For</label>
                     <select id="net-goal">
                       <option value="Job Opportunities">Job Opportunities</option>
                       <option value="Business / Startup">Business / Startup</option>
@@ -946,51 +943,51 @@
                     id="net-bio"
                     rows="3"
                     maxlength="240"
-                    placeholder="Share your interests, skills, or what kind of friendly chats you enjoy…"
+                    placeholder="Share what you're into or love chatting about…"
                   ></textarea>
                 </div>
 
-                <!-- Live Preview of Networking Card -->
+                <!-- Live Preview of Player Card -->
                 <div id="net-preview-card" class="net-preview-card">
                   <div id="net-preview-avatar" class="net-preview-avatar"></div>
                   <div class="net-preview-body">
                     <div class="net-preview-head">
-                      <strong id="net-preview-name">Sanctuary Keeper</strong>
+                      <strong id="net-preview-name">Player</strong>
                       <span id="net-preview-goal" class="pixel-badge badge-sky">Good Vibes Only</span>
                     </div>
-                    <p id="net-preview-meta" class="net-preview-meta">Add your optional role, industry, or city above</p>
-                    <p id="net-preview-bio" class="net-preview-bio">Your short bio preview appears here.</p>
+                    <p id="net-preview-meta" class="net-preview-meta">Optional details appear here</p>
+                    <p id="net-preview-bio" class="net-preview-bio">Your short bio preview.</p>
                   </div>
                 </div>
 
                 <div id="profile-net-feedback" class="inline-alert hidden" role="alert"></div>
 
                 <button id="btn-save-networking" type="submit" class="rpg-btn rpg-btn-emerald rpg-btn-full">
-                  💾 Save Networking Card
+                  💾 Save Player Card
                 </button>
               </form>
             </section>
 
-            <!-- PDPA Data Rights & Account Deletion Inside My Profile -->
-            <section class="rpg-panel profile-card pdpa-profile-card">
+            <!-- Privacy & Data Controls Inside My Profile -->
+            <section class="rpg-panel profile-card privacy-profile-card">
               <div class="profile-card-head">
                 <div>
-                  <span class="pixel-badge badge-sky">MALAYSIAN PDPA DATA RIGHTS</span>
-                  <h2>Privacy &amp; Account Controls</h2>
+                  <span class="pixel-badge badge-sky">PRIVACY &amp; DATA</span>
+                  <h2>Privacy &amp; Data</h2>
                 </div>
               </div>
               <p id="profile-consent-meta" class="account-meta-text">
-                Consent version: v2.2-my-beta
+                Export your save data or manage your account anytime.
               </p>
-              <div class="profile-pdpa-buttons">
+              <div class="profile-privacy-buttons">
                 <button id="btn-profile-view-legal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
-                  📜 Read PDPA &amp; Terms
+                  📜 Terms &amp; Privacy
                 </button>
                 <button id="btn-profile-export" type="button" class="rpg-btn rpg-btn-sky rpg-btn-sm">
-                  📦 Export Sanctuary JSON
+                  📦 Export Save Data
                 </button>
                 <button id="btn-profile-open-delete" type="button" class="rpg-btn rpg-btn-coral-outline rpg-btn-sm">
-                  🗑 Delete Account Data
+                  🗑 Delete Account
                 </button>
               </div>
             </section>
@@ -1002,16 +999,16 @@
   </main>
 
   <!-- =========================================================
-       WISHING BOWL ("WISH TO HAVE") ADOPTION / CUSTOMIZE MODAL
+       WISHING BOWL ADOPTION / CUSTOMIZE MODAL
   ========================================================== -->
   <div id="studio-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="studio-modal-title">
     <div class="rpg-panel modal-dialog modal-studio">
       <div class="modal-header">
         <div>
-          <span id="studio-mode-badge" class="pixel-badge badge-gold">🪙 WISHING BOWL · SPECIES 100% GUARANTEED</span>
-          <h2 id="studio-modal-title">Wishing Bowl Adoption</h2>
+          <span id="studio-mode-badge" class="pixel-badge badge-gold">🪙 WISHING BOWL</span>
+          <h2 id="studio-modal-title">Wishing Bowl</h2>
           <p id="studio-modal-subtitle" class="modal-subtitle">
-            Only your chosen Species is 100% guaranteed. Coat, Pattern, Accessory, Collar, Gender &amp; Primary Trait are Your Sanctuary Wish — offer more Lucky Coins to boost wish fulfillment!
+            Your Species is guaranteed—everything else is your wish. Offer more coins to boost your odds!
           </p>
         </div>
         <button id="btn-close-studio" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close studio">
@@ -1038,7 +1035,7 @@
 
           <div class="studio-discovery-bar">
             <button id="btn-studio-random" type="button" class="rpg-btn rpg-btn-sky rpg-btn-full">
-              🎲 Lucky Wish Shuffle
+              🎲 Shuffle Wish
             </button>
             <div class="jump-id-group">
               <input
@@ -1057,113 +1054,113 @@
         </div>
 
         <div class="studio-controls-col">
-          <!-- Step 1: 100% Guaranteed Species -->
+          <!-- Step 1: Guaranteed Species -->
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>1. Choose Species (12 SEA &amp; East Asia Lucky Pets)</h3>
-              <span class="wish-pill wish-guaranteed">100% Guaranteed</span>
+              <h3>1. Species</h3>
+              <span class="wish-pill wish-guaranteed">Guaranteed</span>
             </div>
             <div id="studio-species-grid" class="species-grid"></div>
 
             <div id="studio-lore-card" class="lore-card" aria-live="polite">
               <div class="lore-card-header">
                 <strong id="studio-lore-title">Calico Maneki Cat</strong>
-                <span id="studio-lore-period" class="lore-tag">☯ Balanced (+12.5% All-Day)</span>
+                <span id="studio-lore-period" class="lore-tag">☯ All-Day Charm</span>
               </div>
               <div class="lore-item">
                 <span class="lore-label">Origin:</span>
                 <span id="studio-lore-origin"></span>
               </div>
               <div class="lore-item">
-                <span class="lore-label">Lucky Story:</span>
+                <span class="lore-label">Story:</span>
                 <span id="studio-lore-story"></span>
               </div>
               <div class="lore-item">
-                <span class="lore-label">What It Brings Today:</span>
+                <span class="lore-label">Charm:</span>
                 <span id="studio-lore-modern"></span>
               </div>
             </div>
           </div>
 
-          <!-- Steps 2–7: Your Sanctuary Wish (NO individual prices!) -->
+          <!-- Steps 2–7: Your Wish -->
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>2. Coat / Color</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>2. Coat</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-primary-options" class="swatch-grid"></div>
           </div>
 
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>3. Coat Pattern</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>3. Pattern</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-secondary-options" class="swatch-grid"></div>
           </div>
 
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>4. Lucky Accessory</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>4. Charm</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-tertiary-options" class="swatch-grid"></div>
           </div>
 
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>5. Collar / Band Color</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>5. Collar</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-collar-options" class="swatch-grid"></div>
           </div>
 
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>6. Companion Gender</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>6. Gender</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-gender-options" class="swatch-grid swatch-grid-two"></div>
           </div>
 
           <div class="studio-section">
             <div class="studio-section-head">
-              <h3>7. Primary Lucky Trait</h3>
-              <span class="wish-pill">Your Sanctuary Wish</span>
+              <h3>7. Trait</h3>
+              <span class="wish-pill">Your Wish</span>
             </div>
             <div id="studio-trait-options" class="swatch-grid"></div>
           </div>
 
           <div class="studio-section studio-name-section">
             <div class="studio-section-head">
-              <label for="studio-pet-name" class="studio-step-label">8. Companion Name</label>
-              <span class="studio-hint">Type your own or pick a suggestion</span>
+              <label for="studio-pet-name" class="studio-step-label">8. Name</label>
+              <span class="studio-hint">Type or pick a suggestion</span>
             </div>
 
-            <select id="studio-suggested-names" aria-label="Suggested companion names with meanings">
-              <option value="">✨ Pick a suggested lucky name (optional)…</option>
+            <select id="studio-suggested-names" aria-label="Suggested names">
+              <option value="">✨ Pick a lucky name (optional)…</option>
             </select>
 
             <input
               id="studio-pet-name"
               type="text"
               maxlength="40"
-              placeholder="e.g., Oyen, Fuku, Mochi, Huat, Kibo…"
+              placeholder="e.g., Mochi, Oyen, Fuku, Kibo…"
               required
             >
 
             <label id="studio-active-wrap" class="checkbox-row">
               <input id="studio-set-active" type="checkbox" checked>
-              <span>Place immediately on the meadow as my active companion</span>
+              <span>Make active on the meadow right away</span>
             </label>
           </div>
 
-          <!-- Wishing Bowl Coin Offering Selector (Adopt Mode Only) -->
+          <!-- Wishing Bowl Coin Offering Selector -->
           <div id="wishing-bowl-offering-section" class="wishing-bowl-box">
             <div class="wishing-bowl-head">
               <div>
-                <h3>🪙 Wishing Bowl Offering</h3>
-                <p class="wishing-bowl-sub">Minimum 33 Lucky Gold Coins. Offer more coins to raise the odds that each of your 6 Sanctuary Wishes comes true!</p>
+                <h3>🪙 Coin Offering</h3>
+                <p class="wishing-bowl-sub">Min 33 Coins. Higher offerings boost your wish odds!</p>
               </div>
               <span id="studio-coins-balance" class="coins-pill">🪙 88 Available</span>
             </div>
@@ -1232,7 +1229,7 @@
       </div>
       <div class="confirm-footer">
         <button id="btn-ok-wish-reveal" type="button" class="rpg-btn rpg-btn-gold">
-          Welcome to Sanctuary! ★
+          Welcome Home! ★
         </button>
       </div>
     </div>
@@ -1271,16 +1268,16 @@
       </div>
 
       <div class="rpg-panel golden-insight-card">
-        <p class="golden-insight-label">✨ Golden Lucky Insight</p>
+        <p class="golden-insight-label">✨ Golden Daily Fortune</p>
         <p id="levelup-insight-text" class="golden-insight-text"></p>
       </div>
 
       <div class="golden-actions-row">
         <button id="btn-save-fortune-card" type="button" class="rpg-btn rpg-btn-emerald">
-          📸 Save Fortune Card (PNG)
+          📸 Save Fortune Card
         </button>
         <button id="btn-ok-levelup" type="button" class="rpg-btn rpg-btn-gold">
-          Continue to Sanctuary ★
+          Continue ★
         </button>
       </div>
     </div>
@@ -1301,7 +1298,7 @@
         <div id="release-pet-preview" class="release-pet-preview"></div>
         <p id="release-pet-message" class="confirm-message"></p>
         <p class="confirm-warning">
-          This permanently removes this companion along with its Memory Vault notes, chat history, and care logs.
+          This permanently removes this companion along with its Memory Box notes, chat history, and activity logs.
         </p>
         <div id="release-error" class="inline-alert alert-error hidden" role="alert"></div>
       </div>
@@ -1310,20 +1307,20 @@
           Keep Companion
         </button>
         <button id="btn-confirm-release" type="button" class="rpg-btn rpg-btn-coral">
-          Yes, Release Pet
+          Release
         </button>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       SET NEW PASSWORD MODAL (Supabase PASSWORD_RECOVERY Flow)
+       SET NEW PASSWORD MODAL (Password Recovery Flow)
   ========================================================== -->
   <div id="recovery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recovery-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-sky">PASSWORD RECOVERY</span>
+          <span class="pixel-badge badge-sky">PASSWORD RESET</span>
           <h2 id="recovery-modal-title">Set New Password</h2>
         </div>
         <button id="btn-close-recovery" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close password reset">
@@ -1336,7 +1333,7 @@
           <input id="recovery-new-password" type="password" minlength="6" autocomplete="new-password" required>
         </div>
         <div class="field-group">
-          <label for="recovery-confirm-password">Confirm New Password</label>
+          <label for="recovery-confirm-password">Confirm Password</label>
           <input id="recovery-confirm-password" type="password" minlength="6" autocomplete="new-password" required>
         </div>
         <div id="recovery-feedback" class="inline-alert hidden" role="alert"></div>
@@ -1345,7 +1342,7 @@
             Cancel
           </button>
           <button id="btn-submit-recovery" type="submit" class="rpg-btn rpg-btn-gold">
-            Save New Password
+            Save Password
           </button>
         </div>
       </form>
@@ -1353,39 +1350,39 @@
   </div>
 
   <!-- =========================================================
-       PRIVACY, PDPA & ACCOUNT DELETION MODAL (Logged In)
+       PRIVACY & DATA MODAL (Logged In)
   ========================================================== -->
   <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-emerald">PRIVACY &amp; PDPA</span>
-          <h2 id="account-modal-title">Account &amp; Data Rights</h2>
+          <span class="pixel-badge badge-emerald">PRIVACY &amp; DATA</span>
+          <h2 id="account-modal-title">Privacy &amp; Data</h2>
         </div>
-        <button id="btn-close-account" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close account modal">
+        <button id="btn-close-account" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close privacy modal">
           ✕
         </button>
       </div>
       <div class="account-modal-body">
         <p id="account-consent-status" class="account-meta-text">
-          Consent version: v2.2-my-beta
+          Manage your save data and account settings below.
         </p>
         <p class="account-meta-text">
-          Under the Malaysian Personal Data Protection Act 2010 (PDPA), you may inspect our privacy notice, export your sanctuary JSON backup, or withdraw consent and permanently erase all your sanctuary data.
+          Read our Terms &amp; Privacy, export your save data anytime, or permanently delete your account below.
         </p>
         <button id="btn-account-view-legal" type="button" class="rpg-btn rpg-btn-cream rpg-btn-full">
-          Read Terms, Anti-Scam Rules &amp; PDPA Notice
+          Terms &amp; Privacy
         </button>
 
         <div class="danger-zone-box">
-          <h3>Withdraw Consent &amp; Delete All Data</h3>
+          <h3>Delete Account</h3>
           <p>
-            Permanently deletes your profile, Lucky Coins, companions, Memory Vault notes, chat history, care logs, and posts. Type <strong>DELETE</strong> below to confirm.
+            Permanently deletes your profile, coins, companions, notes, chats, and posts. Type <strong>DELETE</strong> to confirm.
           </p>
           <input id="delete-account-confirm-input" type="text" placeholder="Type DELETE to confirm" autocomplete="off">
           <div id="account-delete-error" class="inline-alert alert-error hidden" role="alert"></div>
           <button id="btn-confirm-delete-account" type="button" class="rpg-btn rpg-btn-coral rpg-btn-full">
-            Permanently Delete My Sanctuary Data
+            Delete Account
           </button>
         </div>
       </div>
@@ -1393,72 +1390,67 @@
   </div>
 
   <!-- =========================================================
-       IN-APP LEGAL, ANTI-SCAM & MALAYSIAN PDPA PRIVACY NOTICE MODAL
+       TERMS OF SERVICE & PRIVACY MODAL (Global Indie Voice)
   ========================================================== -->
   <div id="legal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
     <div class="rpg-panel modal-dialog modal-legal">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-gold">v2.2-my-beta · MALAYSIA PDPA NOTICE</span>
-          <h2 id="legal-modal-title">Terms of Use, Anti-Scam Rules &amp; PDPA Privacy Notice</h2>
+          <span class="pixel-badge badge-gold">TERMS &amp; PRIVACY</span>
+          <h2 id="legal-modal-title">Terms of Service &amp; Privacy</h2>
         </div>
-        <button id="btn-close-legal" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close legal notice">
+        <button id="btn-close-legal" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close terms and privacy">
           ✕
         </button>
       </div>
       <div class="legal-scroll-body">
         <section class="legal-section">
-          <h3>1. Eligibility (18+ Only)</h3>
+          <h3>1. Your Account</h3>
           <p>
-            Tama-Neko 2: Kounkaie is intended exclusively for users aged <strong>18 years and above</strong>. By checking the sign-up consent box, you confirm you meet this minimum age requirement.
+            You must meet the minimum age required in your region to create an account. Keep your login details private.
           </p>
         </section>
 
         <section class="legal-section">
-          <h3>2. Malaysian PDPA Privacy Notice (Personal Data Protection Act 2010 — Act 709)</h3>
-          <ul>
-            <li><strong>Data Collected:</strong> Account email address, encrypted authentication credentials via Supabase Auth, display name, Lucky Coins &amp; check-in streak, custom avatar configuration, adopted virtual companion appearances, Memory Vault notes you choose to store, chat logs, care logs, and your consent timestamp/version (<code>v2.2-my-beta</code>).</li>
-            <li><strong>Voluntary Networking Details:</strong> Any optional profile or networking details you add to your Fortune Networking Card are strictly voluntary and opt-in only. Never post your phone number, IC, home address, or financial details.</li>
-            <li><strong>Cross-Border Cloud Hosting Disclosure:</strong> To provide reliable service, your sanctuary data is processed and stored on cloud infrastructure operated by <strong>Supabase</strong>, <strong>Render</strong>, and <strong>Cloudflare</strong> located outside Malaysia. By signing up, you consent to this cross-border transfer and storage.</li>
-            <li><strong>Access, Export &amp; Withdrawal Rights:</strong> You can export a JSON copy of your sanctuary data at any time via <em>Export</em>, edit/delete individual Memory Vault notes, or permanently delete all your sanctuary data and withdraw consent via <em>My Profile → Delete Account Data</em>.</li>
-          </ul>
-        </section>
-
-        <section class="legal-section">
-          <h3>3. Community Anti-Scam &amp; Safety Rules</h3>
-          <ul>
-            <li><strong>NEVER share</strong> passwords, one-time PINs (OTPs), IC/passport numbers, phone numbers, home addresses, bank account numbers, or credit card details with anyone in the sanctuary.</li>
-            <li><strong>NEVER transfer money</strong>, cryptocurrency, or gift cards to other users or anyone claiming to represent Tama-Neko 2: Kounkaie.</li>
-            <li>Lucky Coins are virtual in-app points with <strong>zero real-world monetary value</strong> and cannot be bought, sold, or redeemed for cash.</li>
-          </ul>
-        </section>
-
-        <section class="legal-section">
-          <h3>4. Entertainment-Only Disclaimer</h3>
+          <h3>2. Privacy &amp; Your Data</h3>
           <p>
-            All Lucky Insights, Golden Fortune Insights, and companion messages are provided strictly for <strong>entertainment, lighthearted reflection, and everyday productivity habits</strong>. They are not financial, investment, medical, legal, or professional advice, and make no supernatural or guaranteed-outcome claims.
+            We only store what's needed to run your game—your email, login credentials, companions, coins, avatar, notes, and optional Player Card. Your data is hosted securely on global cloud infrastructure (Supabase, Render, Cloudflare). You can export your save data or permanently delete your account anytime in <strong>My Profile → Privacy &amp; Data</strong>.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h3>3. Community Guidelines</h3>
+          <p>
+            Keep Kounkaie kind and welcoming. Never share passwords, government IDs, private contact info, or financial details in public spaces, and don't solicit money or trades. Lucky Coins are in-game points only and have no real-world cash value.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h3>4. Just for Fun</h3>
+          <p>
+            All fortunes, daily whispers, and companion messages are for entertainment and cozy reflection only.
           </p>
         </section>
       </div>
       <div class="confirm-footer">
         <button id="btn-ok-legal" type="button" class="rpg-btn rpg-btn-gold">
-          I Understand
+          Got It
         </button>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       VISITOR NETWORKING CARD & PET-FRIEND MATCH MODAL (Phase 4)
+       VISITOR PLAYER CARD & PET-FRIEND MATCH MODAL
   ========================================================== -->
   <div id="visitor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="visitor-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm modal-visitor">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-emerald">FORTUNE WORLD VISITOR</span>
-          <h2 id="visitor-modal-title">Keeper Profile</h2>
+          <span class="pixel-badge badge-emerald">FORTUNE WORLD</span>
+          <h2 id="visitor-modal-title">Player Profile</h2>
         </div>
-        <button id="btn-close-visitor" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close visitor card">
+        <button id="btn-close-visitor" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close player card">
           ✕
         </button>
       </div>
@@ -1466,7 +1458,7 @@
         <div class="visitor-duo-stage">
           <div class="visitor-duo-col">
             <div id="visitor-avatar-svg" class="visitor-svg-ring"></div>
-            <strong id="visitor-display-name">Sanctuary Keeper</strong>
+            <strong id="visitor-display-name">Player</strong>
           </div>
           <div class="visitor-duo-col">
             <div id="visitor-pet-svg" class="visitor-svg-ring"></div>
@@ -1495,14 +1487,14 @@
   </div>
 
   <!-- =========================================================
-       SEND BLESSING / OFFER TO FULFILL MODAL (Anonymous Wishing Board)
+       SEND BLESSING MODAL (Wishing Board)
   ========================================================== -->
   <div id="bless-post-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bless-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-gold">🏮 ANONYMOUS WISHING BOARD</span>
-          <h2 id="bless-modal-title">Send Blessing / Offer to Fulfill</h2>
+          <span class="pixel-badge badge-gold">🏮 WISHING BOARD</span>
+          <h2 id="bless-modal-title">Send a Blessing</h2>
         </div>
         <button id="btn-close-bless" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close blessing dialog">
           ✕
@@ -1511,16 +1503,16 @@
       <form id="bless-form" class="recovery-form" novalidate>
         <p id="bless-wish-quote" class="bless-wish-quote"></p>
         <p class="account-meta-text">
-          The wisher remains 100% anonymous. Share a warm plain-text blessing or encouragement (no links, phone numbers, or bank info).
+          Wishers stay anonymous. Share a warm plain-text note (skip links or private info).
         </p>
         <div id="bless-quick-chips" class="offering-chips-row">
-          <button type="button" class="offering-chip" data-msg="Sending warm blessings and steady good timing your way!">✨ Warm Blessings</button>
-          <button type="button" class="offering-chip" data-msg="Rooting for you — may your next step go smoothly!">🌿 Rooting for You</button>
-          <button type="button" class="offering-chip" data-msg="Happy to share tips or encouragement on the Fortune Board anytime!">🤝 Happy to Help</button>
+          <button type="button" class="offering-chip" data-msg="Sending warm wishes and good luck your way!">✨ Warm Wishes</button>
+          <button type="button" class="offering-chip" data-msg="Rooting for you—hope your next step goes smoothly!">🌿 Rooting for You</button>
+          <button type="button" class="offering-chip" data-msg="Wishing you bright days and happy surprises ahead!">🤝 Bright Days</button>
         </div>
         <div class="field-group">
-          <label for="bless-message-input">Your Safe Blessing Note</label>
-          <input id="bless-message-input" type="text" maxlength="200" value="Sending warm blessings and steady good timing your way!" required>
+          <label for="bless-message-input">Your Blessing</label>
+          <input id="bless-message-input" type="text" maxlength="200" value="Sending warm wishes and good luck your way!" required>
         </div>
         <div id="bless-error" class="inline-alert alert-error hidden" role="alert"></div>
         <div class="confirm-footer">
@@ -1532,14 +1524,14 @@
   </div>
 
   <!-- =========================================================
-       REPORT BOARD POST MODAL (Auto-Hides at 3 Unique Reports)
+       REPORT POST MODAL
   ========================================================== -->
   <div id="report-post-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm">
       <div class="modal-header">
         <div>
-          <span class="pixel-badge badge-sky">🛡️ COMMUNITY MODERATION</span>
-          <h2 id="report-modal-title">Report Unsafe Post</h2>
+          <span class="pixel-badge badge-sky">🛡️ REPORT POST</span>
+          <h2 id="report-modal-title">Report Post</h2>
         </div>
         <button id="btn-close-report" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close report dialog">
           ✕
@@ -1547,15 +1539,15 @@
       </div>
       <form id="report-form" class="recovery-form" novalidate>
         <p class="account-meta-text">
-          Posts reaching <strong>3 unique community reports</strong> are automatically hidden to protect the sanctuary.
+          Posts with <strong>3 unique reports</strong> are hidden automatically.
         </p>
         <div class="field-group">
-          <label for="report-reason-select">Reason for Report</label>
+          <label for="report-reason-select">Reason</label>
           <select id="report-reason-select">
-            <option value="Suspicious scam, investment, or MLM scheme">Suspicious scam, investment, or MLM scheme</option>
-            <option value="External link or contact / payment request">External link or contact / payment request</option>
-            <option value="Personal data leak (phone, IC, address, bank)">Personal data leak (phone, IC, address, bank)</option>
-            <option value="Harassment, spam, or misleading offer">Harassment, spam, or misleading offer</option>
+            <option value="Suspicious offer or solicitation">Suspicious offer or solicitation</option>
+            <option value="External links or payment request">External links or payment request</option>
+            <option value="Private personal or financial info">Private personal or financial info</option>
+            <option value="Spam or unkind behavior">Spam or unkind behavior</option>
           </select>
         </div>
         <div id="report-error" class="inline-alert alert-error hidden" role="alert"></div>
@@ -1570,7 +1562,7 @@
   <!-- =========================================================
        FLOATING BOTTOM-LEFT LIVE GMT+8 CLOCK & BOTTOM-RIGHT BGM WIDGET
   ========================================================== -->
-  <div id="gmt8-clock-widget" class="floating-clock" aria-label="Live Malaysia GMT+8 time">
+  <div id="gmt8-clock-widget" class="floating-clock" aria-label="Live Kounkaie time (GMT+8)">
     <span id="gmt8-clock-period" class="clock-period-pill">☀ Day</span>
     <div class="clock-text-col">
       <span id="gmt8-clock-time" class="clock-time">--:--:-- GMT+8</span>

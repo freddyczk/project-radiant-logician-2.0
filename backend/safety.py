@@ -62,33 +62,33 @@ _URL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
             r"(?:/[^\s]*)?\b",
             re.IGNORECASE,
         ),
-        "External domain links are not permitted on Sanctuary boards. Keep posts plain text only.",
+        "External links aren't allowed in public posts—please use plain text.",
     ),
 )
 
 _PII_AND_FINANCIAL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(r"\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b", re.IGNORECASE),
-        "Personal email addresses are blocked to protect your privacy under Malaysian PDPA rules.",
+        "Please leave out email addresses to keep public spaces private and safe.",
     ),
-    # Malaysian NRIC (YYMMDD-PB-####)
+    # Government ID number patterns (YYMMDD-PB-####)
     (
         re.compile(r"\b\d{6}[-\s]?\d{2}[-\s]?\d{4}\b"),
-        "Personal ID / NRIC number patterns are strictly blocked for your safety.",
+        "Government ID numbers aren't allowed in public posts.",
     ),
-    # International or Malaysian/SEA phone numbers (+60..., 01x-xxxx xxxx, 8-15 digits)
+    # Phone numbers (+xx..., 8-15 digits)
     (
         re.compile(r"(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,4}\d{3,4}\b"),
-        "Phone numbers and long digit sequences are blocked. Never share personal contact numbers publicly.",
+        "Phone numbers aren't allowed in public spaces—keep contact info private.",
     ),
     # Crypto wallet addresses (EVM 0x..., BTC bc1/1/3..., Tron T...)
     (
         re.compile(r"\b0x[a-fA-F0-9]{20,64}\b"),
-        "Crypto wallet addresses are not allowed in Lucky Tails Sanctuary.",
+        "Crypto wallet addresses aren't allowed in Kounkaie.",
     ),
     (
         re.compile(r"\b(?:bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34}|T[A-Za-z0-9]{33})\b"),
-        "Crypto wallet addresses are not allowed in Lucky Tails Sanctuary.",
+        "Crypto wallet addresses aren't allowed in Kounkaie.",
     ),
     # Bank / e-wallet / money-transfer / OTP keywords
     (
@@ -101,7 +101,7 @@ _PII_AND_FINANCIAL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
             r"double\s*your\s*money|quick\s*loan|pinjaman\s*wang|ah\s*long)\b",
             re.IGNORECASE,
         ),
-        "OTP, banking, crypto, and money-transfer terms are blocked by our Anti-Scam Shield.",
+        "Please leave out banking, crypto, payment, or passcode terms in public spaces.",
     ),
 )
 

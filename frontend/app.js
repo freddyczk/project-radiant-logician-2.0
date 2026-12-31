@@ -3,7 +3,7 @@
  *
  * Connects to the backend API for:
  * - Sanctuary health, 3,600-combo realistic lucky pet catalog & GMT+8 Day/Night affinity
- * - Supabase Auth (Sign-Up with mandatory 18+ Malaysian PDPA consent, Login,
+ * - Supabase Auth (Sign-Up with Terms & Privacy consent, Login,
  *   Forgot Password via resetPasswordForEmail, PASSWORD_RECOVERY modal)
  * - Lucky Coins economy (`GET /profile`, `POST /profile/checkin`, `DELETE /profile/account`)
  * - Server-validated Care Cooldowns & 80-bond Level-Up Golden Fortune Insights
@@ -20,7 +20,7 @@
   const TOKEN_KEY = "tn2_token";
   const BGM_VIDEO_ID = "Q6k9KFbv6jM";
   const BGM_DEFAULT_VOLUME = 12;
-  const CONSENT_VERSION = "v2.2-my-beta";
+  const CONSENT_VERSION = "v2.2-global";
   const FACT_CATEGORIES = ["Hobby", "Job", "Family", "Habit", "Goal", "Personal"];
 
   const state = {
@@ -135,7 +135,7 @@
       "dashboard-sanctuary",
       "dashboard-world",
       "dashboard-profile",
-      // Auth, Guest Preview Carousel & PDPA Consent
+      // Auth, Guest Preview Carousel & Terms Consent
       "auth-view",
       "auth-card",
       "guest-preview-card",
@@ -313,7 +313,7 @@
       "report-error",
       "btn-cancel-report",
       "btn-submit-report",
-      // My Profile Dashboard (Avatar Builder + Fortune Networking Card + PDPA)
+      // My Profile Dashboard (My Avatar + Player Card + Privacy)
       "profile-coins-summary",
       "profile-avatar-preview",
       "profile-display-name",
@@ -427,7 +427,7 @@
       "recovery-feedback",
       "btn-cancel-recovery",
       "btn-submit-recovery",
-      // Account & PDPA Deletion Modal
+      // Privacy & Account Deletion Modal
       "account-modal",
       "btn-close-account",
       "account-consent-status",
@@ -435,7 +435,7 @@
       "delete-account-confirm-input",
       "account-delete-error",
       "btn-confirm-delete-account",
-      // Legal & PDPA Modal
+      // Terms & Privacy Modal
       "legal-modal",
       "btn-close-legal",
       "btn-ok-legal",
@@ -1069,17 +1069,17 @@
       const health = await apiFetch("/health", { skipAuth: true });
       if (health && health.status === "ok" && health.db_connected) {
         dot.className = "status-dot status-online";
-        text.textContent = "Sanctuary Active";
+        text.textContent = "Online";
       } else if (health && health.status === "ok") {
         dot.className = "status-dot status-warn";
-        text.textContent = "Database Offline";
+        text.textContent = "Reconnecting…";
       } else {
         dot.className = "status-dot status-offline";
-        text.textContent = "Sanctuary Degraded";
+        text.textContent = "Reconnecting…";
       }
     } catch (_) {
       dot.className = "status-dot status-offline";
-      text.textContent = "Sanctuary Offline";
+      text.textContent = "Offline";
     }
   }
 
@@ -1108,7 +1108,7 @@
   }
 
   // ==========================================================================
-  // Profile Economy, Daily Check-In (GMT+8) & PDPA Account Deletion
+  // Profile Economy, Daily Check-In & Account Deletion
   // ==========================================================================
   async function loadProfile() {
     try {
@@ -1147,10 +1147,9 @@
     }
 
     if (prof) {
-      const consentDate = prof.consent_accepted_at
-        ? formatTimestamp(prof.consent_accepted_at)
-        : "Provisioned from v2.1";
-      const consentStr = `Consent version: ${prof.consent_version || CONSENT_VERSION} · Recorded: ${consentDate}`;
+      const consentStr = prof.consent_accepted_at
+        ? `Terms accepted · ${formatTimestamp(prof.consent_accepted_at)}`
+        : "Export your save data or manage your account anytime.";
       el["account-consent-status"].textContent = consentStr;
       el["profile-consent-meta"].textContent = consentStr;
 
@@ -1288,7 +1287,7 @@
       el["world-region-hub"].textContent = selectedObj.landmark || selectedObj.hub;
       el["world-region-ambience"].textContent = selectedObj.ambience || "";
       el["world-region-stats"].textContent =
-        `💬 ${meta.message_count || 0} Plaza Chats · 🏮 ${meta.wishing_count || 0} Wishes · 💼 ${meta.fortune_count || 0} Opportunities`;
+        `💬 ${meta.message_count || 0} Chats · 🏮 ${meta.wishing_count || 0} Wishes · 💼 ${meta.fortune_count || 0} Posts`;
       el["btn-enter-plaza"].textContent = `🚪 Enter ${selectedObj.landmark || selectedObj.name} ▶`;
     }
   }
@@ -1297,8 +1296,8 @@
     const net = (state.profile && state.profile.networking_profile) || {};
     const isShown = Boolean(net.show_on_fortune_world);
     el["world-net-status-text"].textContent = isShown
-      ? "Networking Card: Visible on Fortune World (Opted In)"
-      : "Networking Card: Private (Opt-In Off)";
+      ? "Player Card: Visible in Fortune World"
+      : "Player Card: Private";
   }
 
   function buildSelfPresencePayload() {
@@ -1544,7 +1543,7 @@
       if (!err.handledAuth) {
         showInlineAlert(
           el["plaza-chat-error"],
-          err.message || "Could not load plaza messages. Ensure v2_2_phase4.sql is applied."
+          "Plaza chat is taking a quick breather. Try again in a moment."
         );
       }
     }
@@ -1558,7 +1557,7 @@
     if (!state.plazaMessages.length) {
       const empty = document.createElement("div");
       empty.className = "dialogue-empty";
-      empty.textContent = "Be the first keeper to say hello in this landmark plaza!";
+      empty.textContent = "Say hi to kick off the chat!";
       box.appendChild(empty);
       return;
     }
@@ -1656,7 +1655,7 @@
   }
 
   // ==========================================================================
-  // Visitor Networking Card Inspector & Pet-Friend Match!
+  // Visitor Player Card Inspector & Pet-Friend Match!
   // ==========================================================================
   async function openVisitorModal(targetUserId, targetPetId = null) {
     hideInlineAlert(el["visitor-error"]);
@@ -1667,7 +1666,7 @@
 
     el["visitor-modal"].classList.remove("hidden");
     el["btn-pet-friend-match"].disabled = true;
-    el["visitor-networking-box"].textContent = "Loading keeper details…";
+    el["visitor-networking-box"].textContent = "Loading player profile…";
 
     try {
       const data = await apiFetch(`/social/visitor/${encodeURIComponent(targetUserId)}`);
@@ -1708,7 +1707,7 @@
       if (v.networking_profile) {
         const net = v.networking_profile;
         const head = document.createElement("div");
-        head.textContent = `💼 Fortune Networking Card · Goal: ${net.networking_goal || "Good Vibes Only"}`;
+        head.textContent = `💼 Player Card · ${net.networking_goal || "Good Vibes Only"}`;
         netBox.appendChild(head);
 
         const metaParts = [net.job_role, net.industry, net.area_city].filter(Boolean);
@@ -1723,12 +1722,12 @@
           netBox.appendChild(bioDiv);
         }
       } else {
-        netBox.textContent = "🔒 This keeper's optional Fortune Networking Card is private.";
+        netBox.textContent = "🔒 This player's Player Card is private.";
       }
 
       if (v.is_self) {
         el["btn-pet-friend-match"].disabled = true;
-        el["btn-pet-friend-match"].textContent = "Your Sanctuary Profile";
+        el["btn-pet-friend-match"].textContent = "Your Profile";
       } else if (!pet.species) {
         el["btn-pet-friend-match"].disabled = true;
         el["btn-pet-friend-match"].textContent = "No Pet to Match";
@@ -1833,12 +1832,12 @@
 
     if (isWishing) {
       el["board-content-input"].placeholder =
-        "Write your anonymous luck wish (plain text only — never post URLs, phone numbers, IC, or bank details)…";
-      el["btn-board-submit"].textContent = "🏮 Post Anonymous Wish";
+        "Make an anonymous wish (plain text only)…";
+      el["btn-board-submit"].textContent = "🏮 Post Wish";
     } else {
       el["board-content-input"].placeholder =
-        "Share a job lead, collaboration idea, mentorship note, or good news (plain text only — links to your optional Networking Card)…";
-      el["btn-board-submit"].textContent = "💼 Share on Fortune Board";
+        "Share a tip, opportunity, or good news (plain text only)…";
+      el["btn-board-submit"].textContent = "💼 Post to Board";
     }
 
     if (reload && state.activePlazaId) {
@@ -1856,13 +1855,13 @@
       state.boardPosts = (data && data.posts) || [];
       state.boardDailyRemaining = Number(data && data.daily_posts_remaining != null ? data.daily_posts_remaining : 3);
       el["board-daily-quota"].textContent =
-        `${state.boardDailyRemaining} / ${Number((data && data.daily_posts_limit) || 3)} posts left today (GMT+8)`;
+        `${state.boardDailyRemaining} / ${Number((data && data.daily_posts_limit) || 3)} posts left today`;
       renderBoardPosts();
     } catch (err) {
       if (!err.handledAuth) {
         showInlineAlert(
           el["board-error"],
-          err.message || "Could not load board posts. Ensure v2_2_phase4.sql is applied."
+          "Boards are taking a quick breather. Try again in a moment."
         );
       }
     }
@@ -1878,8 +1877,8 @@
       empty.className = "empty-list-msg";
       empty.textContent =
         state.activeBoardType === "wishing"
-          ? "No anonymous wishes on this plaza's lantern board yet. Share the first wish above!"
-          : "No opportunities or good news shared here yet. Post the first one above!";
+          ? "No wishes here yet—make the first one!"
+          : "No posts here yet—share something bright!";
       list.appendChild(empty);
       return;
     }
@@ -1932,7 +1931,7 @@
       contentP.textContent = post.content;
       card.appendChild(contentP);
 
-      // On Fortune Board, show linked optional Networking Card summary if author opted in
+      // On Fortune Board, show linked optional Player Card summary if author opted in
       if (!post.is_anonymous && post.networking_snapshot) {
         const ns = post.networking_snapshot;
         const parts = [ns.job_role, ns.industry, ns.area_city, ns.networking_goal].filter(Boolean);
@@ -1969,14 +1968,14 @@
         const cnt = Number(post.fulfilled_by_count || 0);
         blessBtn.textContent = post.has_blessed
           ? `✓ Blessed (${cnt})`
-          : `✨ Send Blessing / Offer to Fulfill (${cnt})`;
+          : `✨ Send Blessing (${cnt})`;
         blessBtn.addEventListener("click", () => openBlessModal(post));
         actions.appendChild(blessBtn);
       } else {
         const viewBtn = document.createElement("button");
         viewBtn.type = "button";
         viewBtn.className = "rpg-btn rpg-btn-cream rpg-btn-xs";
-        viewBtn.textContent = "🤝 View Keeper & Match";
+        viewBtn.textContent = "🤝 View Player & Match";
         viewBtn.addEventListener("click", () => {
           if (post.user_id) openVisitorModal(post.user_id);
         });
@@ -2009,7 +2008,7 @@
 
     el["btn-board-submit"].disabled = true;
     const origText = el["btn-board-submit"].textContent;
-    el["btn-board-submit"].textContent = "🛡️ Checking Safety Shield…";
+    el["btn-board-submit"].textContent = "✨ Posting…";
 
     try {
       const data = await apiFetch("/boards/posts", {
@@ -2026,15 +2025,15 @@
       el["board-char-count"].textContent = "0 / 400";
       showToast(
         state.activeBoardType === "wishing"
-          ? "🏮 Anonymous wish posted to the Wishing Board!"
-          : "💼 Shared on the Fortune Board!",
+          ? "🏮 Wish posted!"
+          : "💼 Posted to Fortune Board!",
         "success"
       );
       if (data && data.post) {
         state.boardPosts = [data.post, ...state.boardPosts.filter((p) => p.id !== data.post.id)];
         state.boardDailyRemaining = Number(data.daily_posts_remaining ?? Math.max(0, state.boardDailyRemaining - 1));
         el["board-daily-quota"].textContent =
-          `${state.boardDailyRemaining} / ${Number(data.daily_posts_limit || 3)} posts left today (GMT+8)`;
+          `${state.boardDailyRemaining} / ${Number(data.daily_posts_limit || 3)} posts left today`;
         renderBoardPosts();
       } else {
         await loadBoardPosts();
@@ -2053,7 +2052,7 @@
     state.blessingPostId = post.id;
     hideInlineAlert(el["bless-error"]);
     el["bless-wish-quote"].textContent = `“${post.content}”`;
-    el["bless-message-input"].value = "Sending warm blessings and steady good timing your way!";
+    el["bless-message-input"].value = "Sending warm wishes and good luck your way!";
     el["bless-post-modal"].classList.remove("hidden");
   }
 
@@ -2126,7 +2125,7 @@
   }
 
   // ==========================================================================
-  // Dashboard 3: My Profile — Custom SVG Avatar & Fortune Networking Card
+  // Dashboard 3: My Profile — Custom SVG Avatar & Player Card
   // ==========================================================================
   function renderAvatarChipRow(container, options, selectedKey, onSelect) {
     if (!container) return;
@@ -2253,7 +2252,7 @@
   }
 
   function updateNetworkingCardPreview() {
-    const name = el["profile-display-name"].value.trim() || "Sanctuary Keeper";
+    const name = el["profile-display-name"].value.trim() || "Player";
     const role = el["net-job-role"].value.trim();
     const industry = el["net-industry"].value.trim();
     const city = el["net-area-city"].value.trim();
@@ -2267,9 +2266,9 @@
     const parts = [role, industry, city].filter(Boolean);
     el["net-preview-meta"].textContent = parts.length
       ? parts.join(" · ")
-      : "Optional details stay blank until you add them";
+      : "Optional details appear here";
     el["net-preview-bio"].textContent =
-      bio || (el["net-show-toggle"].checked ? "Opted in for Fortune World!" : "Card is currently private (opt-in off).");
+      bio || (el["net-show-toggle"].checked ? "Visible in Fortune World!" : "Private — toggle on above to share.");
   }
 
   function syncProfileDashboardFromState() {
@@ -2308,8 +2307,8 @@
           // Non-fatal if realtime presence is offline.
         }
       }
-      showInlineAlert(el["profile-avatar-feedback"], "Avatar and display name saved!", "success");
-      showToast("Saved your custom sanctuary avatar!", "success");
+      showInlineAlert(el["profile-avatar-feedback"], "Avatar saved!", "success");
+      showToast("Saved your new avatar!", "success");
     } catch (err) {
       if (!err.handledAuth) {
         showInlineAlert(el["profile-avatar-feedback"], err.message || "Could not save avatar.");
@@ -2340,13 +2339,13 @@
       state.profile = data.profile || state.profile;
       renderProfileBar();
       const statusMsg = el["net-show-toggle"].checked
-        ? "Networking Card saved (Opt-In ON for Fortune World)."
-        : "Networking Card saved (Private / Opt-In OFF).";
+        ? "Player Card saved (Visible in Fortune World)."
+        : "Player Card saved (Private).";
       showInlineAlert(el["profile-net-feedback"], statusMsg, "success");
       showToast(statusMsg, "success");
     } catch (err) {
       if (!err.handledAuth) {
-        showInlineAlert(el["profile-net-feedback"], err.message || "Could not save networking card.");
+        showInlineAlert(el["profile-net-feedback"], err.message || "Could not save Player Card.");
       }
     } finally {
       el["btn-save-networking"].disabled = false;
@@ -2387,7 +2386,7 @@
     if (typed !== "DELETE") {
       showInlineAlert(
         el["account-delete-error"],
-        'Please type "DELETE" in capital letters to permanently erase your sanctuary data.'
+        'Type "DELETE" in capital letters to permanently delete your account.'
       );
       return;
     }
@@ -2400,7 +2399,7 @@
       resetAppState();
       switchToAuthView();
       showToast(
-        data.message || "Your sanctuary profile and data have been permanently deleted.",
+        data.message || "Your account and save data have been deleted.",
         "info",
         6000
       );
@@ -2451,14 +2450,14 @@
       { gender: state.guestCarouselIndex % 2 === 0 ? "female" : "male", stage: "mature" }
     );
     el["guest-carousel-name"].textContent = sp.name || sp.label;
-    el["guest-carousel-region"].textContent = sp.region || "SEA & East Asia";
+    el["guest-carousel-region"].textContent = sp.region || "Kounkaie";
 
     if (sp.active_period === "balanced") {
-      el["guest-carousel-period"].textContent = "☯ Balanced (+12.5% All-Day)";
+      el["guest-carousel-period"].textContent = "☯ All-Day Charm";
     } else if (sp.active_period === "night") {
-      el["guest-carousel-period"].textContent = "🌙 Night Affinity (+25%)";
+      el["guest-carousel-period"].textContent = "🌙 Night Charm (+25%)";
     } else {
-      el["guest-carousel-period"].textContent = "☀ Day Affinity (+25%)";
+      el["guest-carousel-period"].textContent = "☀ Day Charm (+25%)";
     }
 
     el["guest-carousel-meaning"].textContent = sp.modern_meaning || sp.lucky_story || "";
@@ -2578,7 +2577,7 @@
 
     el["btn-auth-submit"].textContent = isLogin
       ? "Enter Kounkaie ▶"
-      : "Create Account (18+) ★";
+      : "Create Account ★";
     el["auth-password"].setAttribute(
       "autocomplete",
       isLogin ? "current-password" : "new-password"
@@ -2607,7 +2606,7 @@
     if (state.authMode === "signup" && !el["auth-consent-checkbox"].checked) {
       showInlineAlert(
         el["auth-feedback"],
-        "Please tick the mandatory 18+ confirmation, Anti-Scam Rules, and Malaysian PDPA Privacy Notice checkbox to sign up."
+        "Please agree to our Terms of Service & Privacy Policy to sign up."
       );
       el["auth-consent-checkbox"].focus();
       return;
@@ -2770,8 +2769,8 @@
     if (state.pets.length === 0) {
       el["sanctuary-empty"].classList.remove("hidden");
       el["sanctuary-empty-text"].textContent = hasFilters
-        ? "No sanctuary companions match that search or species filter."
-        : "No companions in your sanctuary yet! Open the Adoption Studio to welcome your first lucky pet.";
+        ? "No companions match that search or filter."
+        : "No companions yet—visit the Wishing Bowl to meet your first friend!";
       el["btn-empty-adopt"].classList.toggle("hidden", hasFilters);
       return;
     }
@@ -2949,7 +2948,7 @@
     const emptyChat = document.createElement("div");
     emptyChat.className = "dialogue-empty";
     emptyChat.textContent =
-      "Adopt a lucky companion from the Wishing Bowl to welcome them to Kounkaie!";
+      "Visit the Wishing Bowl to meet your first companion!";
     el["chat-messages"].appendChild(emptyChat);
 
     state.facts = [];
@@ -3135,21 +3134,21 @@
         : computedOdds.dayNightBonus;
 
     el["pet-fortune-level"].textContent = `LV. ${level} / ${window.TamaCatalog.MAX_PET_LEVEL}`;
-    el["pet-insight-odds"].textContent = `Insight Odds: ${oddsLabel}`;
+    el["pet-insight-odds"].textContent = `Fortune Odds: ${oddsLabel}`;
     el["pet-mood-badge"].textContent = getMoodLabel(affinity);
 
     const dnBadge = el["pet-daynight-badge"];
     dnBadge.classList.toggle("bonus-active", Boolean(dayNightBonus));
     if (speciesPeriod === "balanced") {
-      dnBadge.textContent = "☯ Balanced (+12.5% All-Day)";
+      dnBadge.textContent = "☯ All-Day Charm";
     } else if (speciesPeriod === "night") {
       dnBadge.textContent = dayNightBonus
-        ? "🌙 Night Bonus (+25% Active!)"
-        : "🌙 Night Pet (19:00–06:29)";
+        ? "🌙 Night Boost (+25%!)"
+        : "🌙 Night Friend";
     } else {
       dnBadge.textContent = dayNightBonus
-        ? "☀ Day Bonus (+25% Active!)"
-        : "☀ Day Pet (06:30–18:59)";
+        ? "☀ Day Boost (+25%!)"
+        : "☀ Day Friend";
     }
 
     el["pet-low-bond-note"].classList.toggle("hidden", !lowBond);
@@ -3170,7 +3169,7 @@
     const fCount = Number(pet.fact_count ?? state.facts.length);
     const mCount = Number(pet.message_count ?? state.messages.length);
     el["pet-meta-counts"].textContent =
-      `${fCount} ${fCount === 1 ? "memory" : "memories"} · ${mCount} ${mCount === 1 ? "chat" : "chats"}`;
+      `${fCount} ${fCount === 1 ? "note" : "notes"} · ${mCount} ${mCount === 1 ? "chat" : "chats"}`;
 
     renderCareButtonLabels();
     renderPetTraitsPanel(pet);
@@ -3318,7 +3317,7 @@
       showToast(err.message || "Could not export Fortune Card PNG.", "error");
     } finally {
       el["btn-save-fortune-card"].disabled = false;
-      el["btn-save-fortune-card"].textContent = "📸 Save Fortune Card (PNG)";
+      el["btn-save-fortune-card"].textContent = "📸 Save Fortune Card";
     }
   }
 
@@ -3538,7 +3537,7 @@
       if (isLucky) {
         const insightHeader = document.createElement("div");
         insightHeader.className = "chat-insight-banner";
-        insightHeader.textContent = "✨ Rare Lucky Insight";
+        insightHeader.textContent = "✨ Daily Fortune";
         bubble.appendChild(insightHeader);
 
         const bodyDiv = document.createElement("div");
@@ -3566,21 +3565,21 @@
       if (isLucky) {
         const insightPill = document.createElement("span");
         insightPill.className = "chat-tag-insight";
-        insightPill.textContent = "✨ Rare Lucky Insight";
+        insightPill.textContent = "✨ Daily Fortune";
         meta.appendChild(insightPill);
       }
 
       if (!isUser && msg.used_fallback) {
         const fbBadge = document.createElement("span");
         fbBadge.className = "chat-tag-fallback";
-        fbBadge.textContent = "OFFLINE NOTE";
+        fbBadge.textContent = "OFFLINE";
         meta.appendChild(fbBadge);
       }
 
       if (!isUser && msg.saved_fact_id) {
         const memBadge = document.createElement("span");
         memBadge.className = "chat-tag-memory";
-        memBadge.textContent = "MEMORY SAVED";
+        memBadge.textContent = "NOTE SAVED";
         meta.appendChild(memBadge);
       }
 
@@ -3672,7 +3671,7 @@
       } else if (isLucky) {
         triggerPetJoyPop(["✨", "★", "💛", "✨"]);
         showToast(
-          `✨ Rare Lucky Insight (${data.insight_chance_label || "rare"})!`,
+          `✨ Daily Fortune (${data.insight_chance_label || "rare"})!`,
           "info",
           4800
         );
@@ -3684,7 +3683,7 @@
 
       if (data.saved_fact) {
         showToast(
-          `Memory Saved [${data.saved_fact.category}]: ${data.saved_fact.detail}`,
+          `Saved to Memory Box [${data.saved_fact.category}]: ${data.saved_fact.detail}`,
           "success",
           4800
         );
@@ -3753,15 +3752,15 @@
   }
 
   // ==========================================================================
-  // Collapsible Sanctuary Notebook (Memory Vault & Care Logs)
+  // Collapsible Journal (Memory Box & Activity Log)
   // ==========================================================================
   function setNotebookOpen(isOpen) {
     state.notebookOpen = Boolean(isOpen);
     el["notebook-content"].classList.toggle("hidden", !state.notebookOpen);
     el["btn-toggle-notebook"].setAttribute("aria-expanded", String(state.notebookOpen));
     el["btn-toggle-notebook"].textContent = state.notebookOpen
-      ? "Hide Notebook ▴"
-      : "Open Notebook ▾";
+      ? "Hide Journal ▴"
+      : "Open Journal ▾";
   }
 
   function setActiveWorkspaceTab(tabName) {
@@ -3812,7 +3811,7 @@
     if (!state.activePet) {
       const msg = document.createElement("div");
       msg.className = "empty-list-msg";
-      msg.textContent = "Select a companion above to view its Memory Vault.";
+      msg.textContent = "Pick a companion above to open their Memory Box.";
       list.appendChild(msg);
       return;
     }
@@ -3822,8 +3821,8 @@
       msg.className = "empty-list-msg";
       msg.textContent =
         state.factCategory || state.factSearch
-          ? "No memory notes match your current filter."
-          : `No notes saved for ${state.activePet.name} yet. Add one above or share something in chat!`;
+          ? "No notes match that filter."
+          : `No notes for ${state.activePet.name} yet—add one above or share something in chat!`;
       list.appendChild(msg);
       return;
     }
@@ -3944,7 +3943,7 @@
         body: { category, detail },
       });
       el["fact-detail-input"].value = "";
-      showToast(`Recorded [${category}] note in Memory Vault.`, "success");
+      showToast(`Saved [${category}] note to Memory Box.`, "success");
       await loadFacts(state.activePet.id);
     } catch (err) {
       if (!err.handledAuth) {
@@ -4123,10 +4122,10 @@
       state.studio.gender = getGenderMeta(state.activePet).key;
       state.studio.primary_trait = state.activePet.primary_trait || "Prosperous";
 
-      el["studio-mode-badge"].textContent = "✨ CUSTOMIZE SANCTUARY COMPANION";
+      el["studio-mode-badge"].textContent = "✨ CUSTOMIZE COMPANION";
       el["studio-modal-title"].textContent = `Customize ${state.activePet.name}`;
       el["studio-modal-subtitle"].textContent =
-        "Update species, coat, markings, charm, collar, gender, or primary trait directly.";
+        "Update your companion's look, gender, or trait anytime.";
       el["studio-pet-name"].value = state.activePet.name;
       el["studio-suggested-names"].value = "";
       el["studio-active-wrap"].classList.add("hidden");
@@ -4146,10 +4145,10 @@
       state.studio.primary_trait = "Prosperous";
       state.studio.coin_offering = window.TamaCatalog.MIN_WISHING_BOWL_COINS;
 
-      el["studio-mode-badge"].textContent = "🪙 WISHING BOWL · SPECIES 100% GUARANTEED";
-      el["studio-modal-title"].textContent = "Wishing Bowl Adoption";
+      el["studio-mode-badge"].textContent = "🪙 WISHING BOWL";
+      el["studio-modal-title"].textContent = "Wishing Bowl";
       el["studio-modal-subtitle"].textContent =
-        "Only your chosen Species is 100% guaranteed. Coat, Pattern, Accessory, Collar, Gender & Primary Trait are Your Sanctuary Wish — offer more Lucky Coins to boost wish fulfillment!";
+        "Your Species is guaranteed—everything else is your wish. Offer more coins to boost your odds!";
       el["studio-pet-name"].value = "";
       el["studio-suggested-names"].value = "";
       el["studio-set-active"].checked = true;
@@ -4186,7 +4185,7 @@
     el["wish-reveal-gender"].textContent = gMeta.symbol;
     el["wish-reveal-gender"].className = `gender-pill ${gMeta.cls}`;
     el["wish-reveal-tally"].textContent =
-      `✨ ${wishingResult.wishes_granted_count} of ${wishingResult.total_wishes} Sanctuary Wishes Came True!`;
+      `✨ ${wishingResult.wishes_granted_count} of ${wishingResult.total_wishes} Wishes Came True!`;
     el["wish-reveal-coins"].textContent =
       `Offered ${wishingResult.coin_offering} Lucky Coins · ${wishingResult.remaining_coins} Coins remaining`;
 
@@ -4273,11 +4272,11 @@
     if (!sp) return;
     el["studio-lore-title"].textContent = `${sp.name || sp.label}${sp.region ? ` · ${sp.region}` : ""}`;
     if (sp.active_period === "balanced") {
-      el["studio-lore-period"].textContent = "☯ Balanced (+12.5% All-Day)";
+      el["studio-lore-period"].textContent = "☯ All-Day Charm";
     } else if (sp.active_period === "night") {
-      el["studio-lore-period"].textContent = "🌙 Night Affinity (+25% · 19:00–06:29)";
+      el["studio-lore-period"].textContent = "🌙 Night Charm (+25%)";
     } else {
-      el["studio-lore-period"].textContent = "☀ Day Affinity (+25% · 06:30–18:59)";
+      el["studio-lore-period"].textContent = "☀ Day Charm (+25%)";
     }
     el["studio-lore-origin"].textContent = sp.origin || "";
     el["studio-lore-story"].textContent = sp.lucky_story || "";
@@ -4596,15 +4595,15 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "lucky-tails-sanctuary-export.json";
+      link.download = "tama-neko-2-kounkaie-save.json";
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
 
-      showToast("Sanctuary snapshot downloaded as JSON.", "success");
+      showToast("Save data downloaded!", "success");
     } catch (err) {
-      showToast(err.message || "Failed to export sanctuary JSON.", "error");
+      showToast(err.message || "Could not export save data.", "error");
     } finally {
       el["btn-export-sanctuary"].disabled = false;
     }
@@ -4671,7 +4670,7 @@
       renderActivePetPanel();
     });
 
-    // My Profile: Avatar Builder, Fortune Networking Card & PDPA Buttons
+    // My Profile: My Avatar, Player Card & Privacy Buttons
     el["btn-save-avatar"].addEventListener("click", handleSaveAvatarProfile);
     el["networking-form"].addEventListener("submit", handleSaveNetworkingProfile);
     ["profile-display-name", "net-job-role", "net-industry", "net-area-city", "net-bio"].forEach((id) => {
@@ -4744,7 +4743,7 @@
     el["btn-cancel-recovery"].addEventListener("click", closeRecoveryModal);
     el["recovery-form"].addEventListener("submit", handleRecoverySubmit);
 
-    // Account & PDPA Deletion Modal
+    // Privacy & Account Deletion Modal
     el["btn-close-account"].addEventListener("click", closeAccountModal);
     el["btn-account-view-legal"].addEventListener("click", openLegalModal);
     el["btn-confirm-delete-account"].addEventListener("click", handleDeleteAccountConfirm);

@@ -114,12 +114,11 @@ logging.basicConfig(
 logger = logging.getLogger("tama_neko_v2")
 
 app = FastAPI(
-    title="Tama-Neko: Lucky Tails Sanctuary API",
+    title="Tama-Neko 2: Kounkaie API",
     version="2.2.0",
     description=(
-        "Tama-Neko v2.2 (Lucky Tails Sanctuary) — Realistic 8-species lucky pet sanctuary, "
-        "Lucky Coins economy, server-validated care cooldowns, Level 1–88 Golden Fortune "
-        "Insights, real-time GMT+8 Day/Night affinity, and Malaysian PDPA compliance."
+        "Tama-Neko 2: Kounkaie — Cozy virtual companion sanctuary, Wishing Bowl adoption, "
+        "Lucky Coins, daily fortunes, and Fortune World plazas."
     ),
 )
 
@@ -172,10 +171,7 @@ async def handle_db_operational_error(
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         content={
-            "detail": (
-                "Database temporarily unavailable. Check SUPABASE_DB_URL in "
-                "backend/.env and verify your Supabase project is online."
-            )
+            "detail": "Kounkaie is taking a quick breather. Try again in a moment."
         },
     )
 
@@ -189,10 +185,7 @@ async def handle_db_error(
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
-            "detail": (
-                "A database error occurred. Ensure backend/migrations/v2_2_phase1.sql "
-                "has been applied in your Supabase SQL Editor."
-            )
+            "detail": "Something went sideways for a moment. Please try again shortly."
         },
     )
 
@@ -205,7 +198,7 @@ async def handle_runtime_config_error(
     logger.exception("Runtime configuration error on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": str(exc)},
+        content={"detail": "Service is briefly unavailable. Please try again in a moment."},
     )
 
 
@@ -403,7 +396,7 @@ def ensure_profile(
     *,
     display_name: str = "",
     consent_accepted_at: datetime | None = None,
-    consent_version: str = "v2.2-my-beta",
+    consent_version: str = "v2.2-global",
 ) -> dict[str, Any]:
     """Fetch or auto-provision a `v2_profiles` row with 88 starter Lucky Coins."""
     cur.execute(
@@ -494,7 +487,7 @@ def health_check() -> dict[str, Any]:
     gmt8_now = now_gmt8()
     return {
         "status": "ok",
-        "app": "Tama-Neko: Lucky Tails Sanctuary",
+        "app": "Tama-Neko 2: Kounkaie",
         "version": "2.2.0",
         "db_connected": db_ok,
         "schema_v2_1_ready": check_v2_1_schema() if db_ok else False,
@@ -582,14 +575,11 @@ def get_public_auth_config() -> dict[str, str]:
 
 @app.post("/auth/signup", tags=["Auth"])
 def auth_signup(payload: SignupRequest) -> dict[str, Any]:
-    """Register a user after verifying mandatory 18+ & Malaysian PDPA consent."""
+    """Register a user after verifying Terms of Service & Privacy Policy acceptance."""
     if not payload.consent_accepted:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "You must confirm you are 18+ and accept the Terms of Use, Community "
-                "Anti-Scam Rules, and Malaysian PDPA Privacy Notice to create an account."
-            ),
+            detail="Please accept our Terms of Service & Privacy Policy to create an account.",
         )
 
     result = signup_user(payload.email, payload.password)
@@ -822,10 +812,7 @@ def delete_account_data(
         "deleted_pets": deleted_pets,
         "deleted_posts": deleted_posts,
         "deleted_profile": deleted_profile,
-        "message": (
-            "Your Lucky Tails Sanctuary profile, companions, memories, chat history, "
-            "and care logs have been permanently deleted under PDPA withdrawal compliance."
-        ),
+        "message": "Your account and save data have been permanently deleted.",
     }
 
 
@@ -2270,7 +2257,7 @@ def create_plaza_message(
     if not shield["safe"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Blocked by Sanctuary Safety Shield: {shield['reason']}",
+            detail=shield["reason"],
         )
 
     with get_db() as conn:
@@ -2807,7 +2794,7 @@ def create_board_post(
     if not safety["safe"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Post blocked by Sanctuary Safety Shield: {safety['reason']}",
+            detail=safety["reason"],
         )
 
     is_anonymous = payload.board_type == "wishing" or bool(payload.is_anonymous)
@@ -2900,7 +2887,7 @@ def bless_wishing_post(
     if not shield["safe"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Blessing blocked by Sanctuary Safety Shield: {shield['reason']}",
+            detail=shield["reason"],
         )
 
     with get_db() as conn:

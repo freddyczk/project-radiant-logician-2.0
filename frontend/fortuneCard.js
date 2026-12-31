@@ -328,7 +328,7 @@
       ctx,
       CARD_WIDTH / 2,
       boxY,
-      "✨ Golden Lucky Insight ✨",
+      "✨ Golden Daily Fortune ✨",
       "#FEF08A",
       "#78350F",
       '700 24px "Fredoka", "Nunito", system-ui, sans-serif',
@@ -372,7 +372,7 @@
     ctx.font = '700 20px "Nunito", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.fillText(
-      `Tama-Neko 2 · Kounkaie · ${dateStr} · Entertainment & Everyday Wisdom`,
+      `Tama-Neko 2 · Kounkaie · ${dateStr} · Just for Fun`,
       CARD_WIDTH / 2,
       CARD_HEIGHT - 84
     );

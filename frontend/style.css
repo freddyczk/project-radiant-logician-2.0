@@ -560,7 +560,7 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
 .status-offline { background: var(--coral); }
 
 /* ============================================================================
-   Main Shell & Auth Gate + Mandatory Malaysian PDPA Consent Box
+   Main Shell & Auth Gate + Terms & Privacy Consent Box
 ============================================================================ */
 .sanctuary-shell {
   position: relative;
@@ -1163,7 +1163,7 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
 .empty-list-msg { padding: 1.15rem; text-align: center; color: var(--ink-soft); font-weight: 700; border: 2px dashed #c7b89c; border-radius: var(--radius-md); background: var(--cream-warm); }
 
 /* ============================================================================
-   Modals (6-Step Studio, Level-Up Golden Insight, Release, Recovery, PDPA, Legal)
+   Modals (Wishing Bowl, Level-Up Golden Fortune, Release, Recovery, Privacy, Legal)
 ============================================================================ */
 .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto; }
 .modal-dialog { width: 100%; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
@@ -2093,7 +2093,7 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   margin-bottom: 0.35rem;
 }
 
-/* Dashboard 3: My Profile (Avatar Builder + Fortune Networking Card) */
+/* Dashboard 3: My Profile (My Avatar + Player Card) */
 .profile-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -2371,7 +2371,7 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   word-break: break-word;
 }
 
-.profile-pdpa-buttons {
+.profile-privacy-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;

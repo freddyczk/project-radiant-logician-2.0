@@ -38,15 +38,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "CAT",
         "tier": "standard",
         "active_period": "balanced",
-        "region": "Japan & Southeast Asia",
+        "region": "Japan",
         "accent_hex": "#E05A47",
-        "origin": "Edo-period Japanese Maneki-neko & beloved kopitiam/shophouse cats across SEA",
+        "origin": "Classic Japanese beckoning shop cat",
         "lucky_story": (
-            "Welcoming calico shop cats became iconic symbols of warm hospitality from Kyoto "
-            "to Penang because attentive hosts naturally draw loyal friends and steady business."
+            "Beloved across Kyoto and bustling corner shops for welcoming good friends "
+            "and happy surprises."
         ),
         "modern_meaning": (
-            "Balanced goodwill, welcoming energy, and spotting everyday opportunities day or night."
+            "Warm, welcoming, and always waving good luck your way—day or night."
         ),
         "sound_bank": [
             "*Meow~* (tilts head and blinks slowly)",
@@ -65,15 +65,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "OYN",
         "tier": "standard",
         "active_period": "day",
-        "region": "Malaysia & Nusantara",
+        "region": "Malaysia",
         "accent_hex": "#F97316",
-        "origin": "Malaysia's famously fearless, sunny neighborhood ginger tabby ('Si Oyen')",
+        "origin": "Beloved sunny ginger tabby of neighborhood street cafés",
         "lucky_story": (
-            "Known across Malaysian mamak stalls and neighbourhoods for walking anywhere with "
-            "total confidence, Oyen reminds people that cheerful boldness opens unexpected doors."
+            "Famous for strolling into any room like it owns the place, Oyen brings "
+            "fearless cheer wherever it naps."
         ),
         "modern_meaning": (
-            "Fearless optimism, friendly charisma, and diving into new projects with heart."
+            "Bold, cheeky, and always first to chase a good omen."
         ),
         "sound_bank": [
             "*Meow-row!* (struts proudly across the room like it owns the place)",
@@ -92,15 +92,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "SCF",
         "tier": "standard",
         "active_period": "night",
-        "region": "East Asia & SEA Homes",
+        "region": "Japan & Korea",
         "accent_hex": "#8B5CF6",
-        "origin": "Cherished indoor owl-eared cat popular in Tokyo, Seoul, KL & Singapore",
+        "origin": "Cozy owl-eared indoor cat adored across late-night study desks",
         "lucky_story": (
-            "With its round owl-like face and softly folded ears, the Scottish Fold became a "
-            "modern favorite for calm evening company during late-night study and creative work."
+            "With its round owl face and softly folded ears, it turns quiet evenings "
+            "into peaceful company."
         ),
         "modern_meaning": (
-            "Calm evening focus, gentle serenity, and cozy emotional steadiness."
+            "Soft-spoken, round-eyed, and pure calm for quiet nights."
         ),
         "sound_bank": [
             "*Mew~* (tucks neatly into a soft owl-round loaf with folded ears)",
@@ -121,13 +121,13 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "active_period": "day",
         "region": "Japan",
         "accent_hex": "#D98A3A",
-        "origin": "Traditional Japanese companion and hearth-guardian breed",
+        "origin": "Loyal Japanese companion with a signature curled tail",
         "lucky_story": (
-            "Families across Japan treasured sturdy Shiba companions for their steady alertness, "
-            "tidy habits, and steadfast loyalty through every season."
+            "Treasured for tidy habits, bright alertness, and sticking by your side "
+            "through every season."
         ),
         "modern_meaning": (
-            "Loyalty, grounded confidence, and building steady fortune through consistency."
+            "Loyal, proud, and always cheering on your daily wins."
         ),
         "sound_bank": [
             "*Arf!* (tilts head attentively with perky triangular ears)",
@@ -146,15 +146,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "CRG",
         "tier": "standard",
         "active_period": "day",
-        "region": "East Asia & SEA Cities",
+        "region": "Taiwan & Korea",
         "accent_hex": "#EA580C",
-        "origin": "Joyful herding companion adored in Taipei, Seoul, Bangkok & Kuala Lumpur",
+        "origin": "Big-hearted little loaf beloved in sunlit city parks",
         "lucky_story": (
-            "Renowned for big-hearted energy packed into short, tireless legs, Corgis became "
-            "beloved urban companions symbolizing upbeat teamwork and unstoppable momentum."
+            "Short legs, endless bounce—Corgis are tiny hype-captains who brighten "
+            "every walk."
         ),
         "modern_meaning": (
-            "Cheerful teamwork, steady daily momentum, and lifting the mood of any room."
+            "Upbeat, bouncy, and guaranteed to lift the mood of any room."
         ),
         "sound_bank": [
             "*Boof!* (wiggles its fluffy loaf tail with pure daytime enthusiasm)",
@@ -173,15 +173,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "POM",
         "tier": "standard",
         "active_period": "day",
-        "region": "Taiwan, Korea & SEA",
+        "region": "Taiwan & Korea",
         "accent_hex": "#F59E0B",
-        "origin": "Fluffy cloud-maned companion treasured across East & Southeast Asian homes",
+        "origin": "Fluffy cloud-maned pocket pup with a bright fox smile",
         "lucky_story": (
-            "Its sunny lion-like ruff and bright fox grin earned the Pomeranian a reputation "
-            "for radiating approachable confidence and sparkling social warmth."
+            "Tiny fluffball, massive personality—famous for sparkling charm and "
+            "happy twirls."
         ),
         "modern_meaning": (
-            "Radiant charm, bright communication, and spirited confidence in small packages."
+            "Fluffy, chatty, and overflowing with sunny confidence."
         ),
         "sound_bank": [
             "*Yip-yip!* (spins in a tiny joyful circle, ruff puffing like a cloud)",
@@ -200,15 +200,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "ARW",
         "tier": "standard",
         "active_period": "day",
-        "region": "Malaysia & Southeast Asia",
+        "region": "Malaysia",
         "accent_hex": "#D97706",
-        "origin": "Malaysian Bukit Merah & SEA 'Dragon Fish' emblem of household prosperity",
+        "origin": "Golden 'Dragon Fish' prized for shimmering scales and poise",
         "lucky_story": (
-            "Native to Southeast Asian rivers and prized in Malaysian and Singaporean homes, "
-            "the Golden Arowana symbolizes crisp foresight, dignity, and well-tended prosperity."
+            "Gliding smoothly through crystal waters, the Arowana is a classic emblem "
+            "of steady fortune."
         ),
         "modern_meaning": (
-            "Strategic clarity, poised leadership, and nurturing long-term prosperity."
+            "Graceful, sharp-eyed, and a shimmering sign of good timing."
         ),
         "sound_bank": [
             "*Swish~* (glides with majestic poise, twin barbels sensing the current)",
@@ -227,15 +227,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "GLD",
         "tier": "standard",
         "active_period": "day",
-        "region": "East Asia & SEA Courtyards",
+        "region": "China & Japan",
         "accent_hex": "#EF4444",
-        "origin": "Classic East Asian courtyard pond Koi & household Ryukin ornamental fish",
+        "origin": "Classic courtyard pond Koi and flowing-tail Ryukin",
         "lucky_story": (
-            "Koi and Ryukin goldfish symbolize household surplus and calm stewardship because "
-            "flourishing ponds reward clean habits, patience, and balanced daily care."
+            "Flourishing ponds reward gentle daily care—making Koi timeless symbols "
+            "of calm abundance."
         ),
         "modern_meaning": (
-            "Flowing abundance, calm focus, and steady perseverance in daily craft."
+            "Serene, graceful, and bringing steady good flow to busy days."
         ),
         "sound_bank": [
             "*Bloop-bloop~* (glides in a smooth figure-eight through clear water)",
@@ -254,15 +254,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "SGL",
         "tier": "standard",
         "active_period": "night",
-        "region": "Malaysia, Indonesia & Nusantara",
+        "region": "Indonesia & Malaysia",
         "accent_hex": "#6366F1",
-        "origin": "Pocket nocturnal glider beloved by pet keepers across Malaysia & Indonesia",
+        "origin": "Wide-eyed pocket glider that wakes up at twilight",
         "lucky_story": (
-            "Social, agile, and deeply bonded to its colony, the Sugar Glider glides gracefully "
-            "between branches after dusk—celebrated for trusting leaps and close friendships."
+            "Fearlessly gliding from branch to branch after sunset, it celebrates "
+            "playful leaps and close bonds."
         ),
         "modern_meaning": (
-            "Brave creative leaps, close community bonds, and wide-eyed nighttime curiosity."
+            "Curious, cuddly, and brave enough to take playful leaps."
         ),
         "sound_bank": [
             "*Crab-crab!* (peeks out of a cozy pouch with huge starry night eyes)",
@@ -281,15 +281,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "HDG",
         "tier": "standard",
         "active_period": "night",
-        "region": "SEA & Global Homes",
+        "region": "Global",
         "accent_hex": "#8B5A3C",
-        "origin": "Beloved twilight pocket companion and folklore symbol of home protection",
+        "origin": "Gentle twilight pocket friend from cozy home folklore",
         "lucky_story": (
-            "Welcomed as gentle evening guardians, hedgehogs remind us that strong, healthy "
-            "boundaries let a kind heart stay calm, safe, and self-reliant."
+            "A tiny evening guardian that reminds you a soft heart can keep sturdy "
+            "boundaries too."
         ),
         "modern_meaning": (
-            "Healthy boundaries, home protection, and quiet, self-reliant good fortune."
+            "Cozy, self-reliant, and quietly guarding your peace."
         ),
         "sound_bank": [
             "*Snuffle-snuffle* (pokes its tiny dark nose curiously forward)",
@@ -308,15 +308,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "RAB",
         "tier": "standard",
         "active_period": "night",
-        "region": "East Asia & SEA",
+        "region": "China & Japan",
         "accent_hex": "#A87CE6",
-        "origin": "East Asian Mid-Autumn Moon Rabbit folklore & gentle household lop companions",
+        "origin": "Mid-Autumn Moon Rabbit legend and velvety lop companion",
         "lucky_story": (
-            "Celebrated across East and Southeast Asia during Mooncake festivals, the Moon "
-            "Rabbit embodies diligent craft, gentle abundance, and graceful renewal."
+            "Honored during lantern-lit moon festivals as a gentle symbol of renewal "
+            "and sweet beginnings."
         ),
         "modern_meaning": (
-            "Agility, gentle abundance, and embracing fresh starts without panic."
+            "Gentle, nimble, and always ready for a fresh start."
         ),
         "sound_bank": [
             "*Sniff-sniff~* (wiggles velvety lop ears and twitches its nose)",
@@ -335,15 +335,15 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "TRT",
         "tier": "standard",
         "active_period": "day",
-        "region": "South, Southeast & East Asia",
+        "region": "Southeast Asia",
         "accent_hex": "#16A34A",
-        "origin": "Asian household symbol of endurance, patterned star-shell beauty & longevity",
+        "origin": "Star-shelled companion symbolizing long life and calm",
         "lucky_story": (
-            "Admired for outliving storms and rushing rivals alike, tortoises represent "
-            "durable wisdom: small, unhurried steps compound into remarkable distance."
+            "Never rushed and never rattled—proof that slow, happy steps still go "
+            "the farthest."
         ),
         "modern_meaning": (
-            "Longevity, grounded patience, and steady, compounding progress."
+            "Unhurried, wise, and steady through every season."
         ),
         "sound_bank": [
             "*Huff~* (blinks unhurriedly and stretches its neck toward the sunlight)",
@@ -369,8 +369,8 @@ LEGACY_SPECIES_FALLBACK: dict[str, dict[str, Any]] = {
         "region": "Legacy Sanctuary Companion",
         "accent_hex": "#38BDF8",
         "origin": "Classic v2.1 companion symbolizing peace and clear communication",
-        "lucky_story": "Honored as a legacy Lucky Tails companion bringing calm bearings.",
-        "modern_meaning": "Peace of mind, welcome news, and clear communication.",
+        "lucky_story": "A cherished classic companion bringing calm skies.",
+        "modern_meaning": "Peaceful, clear-headed, and bearing welcome news.",
         "sound_bank": [
             "*Coo~* (fluffs soft feathers and nods gently)",
             "*Coo-roo~* (tilts head curiously with a calm blink)",
@@ -388,8 +388,8 @@ LEGACY_SPECIES_FALLBACK: dict[str, dict[str, Any]] = {
         "region": "Legacy Sanctuary Companion",
         "accent_hex": "#EAB308",
         "origin": "Classic v2.1 pocket companion symbolizing cozy thrift and preparation",
-        "lucky_story": "Honored as a legacy Lucky Tails companion with smart saving habits.",
-        "modern_meaning": "Resourcefulness, smart saving habits, and cozy prosperity.",
+        "lucky_story": "A cherished classic pocket friend with cozy, thrifty charm.",
+        "modern_meaning": "Clever, cozy, and always tucking away little wins.",
         "sound_bank": [
             "*Squeak!* (tucks cheeks neatly and wiggles tiny pink paws)",
             "*Chitter-chitter~* (grooms its whiskers briskly with both paws)",

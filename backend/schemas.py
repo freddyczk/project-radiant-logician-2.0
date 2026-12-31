@@ -60,10 +60,10 @@ class AuthRequest(BaseModel):
 
 
 class SignupRequest(AuthRequest):
-    """Sign-up payload requiring explicit 18+ & Malaysian PDPA consent."""
+    """Sign-up payload requiring explicit Terms & Privacy acceptance."""
 
     consent_accepted: bool = False
-    consent_version: str = Field(default="v2.2-my-beta", min_length=1, max_length=40)
+    consent_version: str = Field(default="v2.2-global", min_length=1, max_length=40)
     display_name: Optional[str] = Field(default=None, max_length=40)
 
 
