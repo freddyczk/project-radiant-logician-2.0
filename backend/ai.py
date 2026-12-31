@@ -101,7 +101,7 @@ _SPECIES_SOUND_PREFIX: dict[str, str] = {
 
 
 def now_gmt8() -> datetime:
-    """Return the current timezone-aware datetime in GMT+8 (Malaysia/Singapore)."""
+    """Return the current timezone-aware datetime in GMT+8."""
     return datetime.now(GMT_PLUS_8)
 
 
@@ -185,7 +185,7 @@ def build_welcome_message(pet: dict[str, Any]) -> str:
     sound_line = sp_info["sound_bank"][0]
     name = str(pet.get("name", "Mochi"))
     return (
-        f"{sound_line} {name} the {sp_info['name']} settles into Lucky Tails Sanctuary! "
+        f"{sound_line} {name} the {sp_info['name']} settles happily into Kounkaie! "
         f"Known for {sp_info['modern_meaning'].rstrip('.').lower()}."
     )
 
@@ -272,7 +272,7 @@ def _build_grounded_wisdom_prompt(
 
     return (
         f"You are {pet_name}, a realistic {sp_info['name']} companion (Level {level}/{MAX_PET_LEVEL}, "
-        f"Bond {affinity}/100, Trait: {primary_trait}) in Lucky Tails Sanctuary.\n"
+        f"Bond {affinity}/100, Trait: {primary_trait}) in Tama-Neko 2: Kounkaie.\n"
         f"Cultural heritage: {sp_info['origin']}.\n"
         f"Modern theme: {sp_info['modern_meaning']}\n\n"
         "STRICT GROUNDED REALISM RULE (NON-NEGOTIABLE):\n"
@@ -452,7 +452,7 @@ def generate_golden_fortune_insight(
     )
 
     system_prompt = (
-        f"You are {pet_name}, a realistic {sp_info['name']} companion in Lucky Tails Sanctuary "
+        f"You are {pet_name}, a realistic {sp_info['name']} companion in Tama-Neko 2: Kounkaie "
         f"who just reached Level {new_level}/{MAX_PET_LEVEL}! Primary trait: {primary_trait}.\n"
         f"Modern theme: {sp_info['modern_meaning']}\n\n"
         "RULES:\n"

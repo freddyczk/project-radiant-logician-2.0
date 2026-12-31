@@ -2,13 +2,13 @@
  * Tama-Neko 2: Kounkaie — Hand-Inked Kawaii Vector Pet Renderer
  *
  * Supports:
- * - All 12 SEA & East Asia Real-Life Lucky Species:
+ * - All 12 Landmark Lucky Species:
  *   cat, oyen, scottish_fold, shiba, corgi, pomeranian, arowana,
  *   goldfish, sugar_glider, hedgehog, rabbit, tortoise
  *   (plus legacy v2.1 dove & hamster so existing pets render seamlessly)
  * - Pet Gender (`female` with subtle expressive eyelashes / `male` crisp clean eyes)
  * - 5-Stage Real-Time Aging visuals (`infant`, `kid`, `teen`, `rookie`, `mature`)
- * - All 6 coat colors, 3 realistic patterns, 5 lucky accessories, and 5 collar colors
+ * - All 8 coat colors, 4 realistic patterns, 5 lucky accessories, and 5 collar colors
  *
  * Signature (fully backwards-compatible):
  *   renderPetSVG(species, primary, secondary, tertiary, collarColor = "crimson_red", size = 180, options = {})
@@ -70,11 +70,15 @@
       case "slate_black":
         return { patch: "#F5F1E8", dapple: "#64748B" };
       case "silver_grey":
-        return { patch: "#FFFDF8", dapple: "#6B7280" };
+        return { patch: "#FFFDF8", dapple: "#6B7280", frost: "#FFFFFF" };
       case "golden_honey":
-        return { patch: "#FFFDF6", dapple: "#B87E16" };
+        return { patch: "#FFFDF6", dapple: "#B87E16", frost: "#FFFBEB" };
+      case "cinnamon_fawn":
+        return { patch: "#FFF6EA", dapple: "#87512C", frost: "#FFFBF5" };
+      case "pearl_mist":
+        return { patch: "#B9C9DA", dapple: "#7B8DA1", frost: "#FFFFFF" };
       default:
-        return { patch: "#E8A464", dapple: "#B4865B" };
+        return { patch: "#E8A464", dapple: "#B4865B", frost: "#FFFDF8" };
     }
   }
 
@@ -128,7 +132,7 @@
   }
 
   // ==========================================================================
-  // 3 Realistic Coat Patterns: solid, bicolor, dappled
+  // 4 Realistic Coat Patterns: solid, bicolor, dappled, tuxedo
   // ==========================================================================
   function renderPatternLayer(patternKey, primaryKey, species) {
     const pCol = getPatternPalette(primaryKey);
@@ -222,6 +226,44 @@
           <circle cx="92" cy="${bodyY + 14}" r="4.2" fill="${pCol.dapple}"/>
           <circle cx="136" cy="${bodyY + 2}" r="5.4" fill="${pCol.dapple}"/>
           <circle cx="128" cy="${bodyY + 14}" r="4.2" fill="${pCol.dapple}"/>
+        </g>
+      `;
+    }
+
+    if (patternKey === "tuxedo") {
+      const frost = pCol.frost || "#FFFDF8";
+      if (species === "arowana") {
+        return `
+          <g class="pet-pattern" opacity="0.9">
+            <path d="M72 118 C96 128 132 128 154 116 C132 135 94 135 72 118 Z" fill="${frost}"/>
+            <ellipse cx="76" cy="108" rx="9" ry="5" fill="${frost}" opacity="0.8"/>
+          </g>
+        `;
+      }
+      if (species === "goldfish") {
+        return `
+          <g class="pet-pattern" opacity="0.92">
+            <path d="M88 122 C102 136 124 138 138 126 C126 144 98 144 88 122 Z" fill="${frost}"/>
+            <ellipse cx="94" cy="96" rx="10" ry="7" fill="${frost}" opacity="0.85"/>
+          </g>
+        `;
+      }
+      if (species === "tortoise") {
+        return `
+          <g class="pet-pattern" opacity="0.86">
+            <path d="M78 126 Q114 140 150 126 Q114 146 78 126 Z" fill="${frost}"/>
+            <ellipse cx="114" cy="98" rx="16" ry="7" fill="${frost}" opacity="0.65"/>
+          </g>
+        `;
+      }
+      return `
+        <g class="pet-pattern" opacity="0.94">
+          <path d="M98 ${headY + 3} Q110 ${headY - 5} 122 ${headY + 3} Q116 ${headY + 14} 110 ${headY + 14} Q104 ${headY + 14} 98 ${headY + 3} Z"
+                fill="${frost}"/>
+          <path d="M92 ${bodyY - 12} Q110 ${bodyY - 18} 128 ${bodyY - 12} Q124 ${bodyY + 16} 110 ${bodyY + 18} Q96 ${bodyY + 16} 92 ${bodyY - 12} Z"
+                fill="${frost}"/>
+          <ellipse cx="90" cy="${bodyY + 20}" rx="7.5" ry="4.5" fill="${frost}"/>
+          <ellipse cx="130" cy="${bodyY + 20}" rx="7.5" ry="4.5" fill="${frost}"/>
         </g>
       `;
     }
@@ -437,7 +479,7 @@
   }
 
   // ==========================================================================
-  // 12 SEA & East Asia Regional Lucky Species (+ Legacy Dove & Hamster)
+  // 12 Landmark Lucky Species (+ Legacy Dove & Hamster)
   // ==========================================================================
   function renderCat(uid, pal, irisHex, patternSvg, collarSvg, gender, stage) {
     return `

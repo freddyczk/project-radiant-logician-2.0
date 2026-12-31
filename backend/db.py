@@ -194,3 +194,60 @@ def check_v2_2_phase4_schema() -> bool:
     except Exception as exc:
         logger.warning("Schema v2.2 Phase 4 check failed: %s", exc)
         return False
+
+
+def check_v2_3_schema() -> bool:
+    """Return True if v2.3.1 Kounkaie World migration is applied."""
+    if not SUPABASE_DB_URL:
+        return False
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_pets'
+                              AND column_name = 'catalog_serial'
+                        ) AS has_serial,
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_pets'
+                              AND column_name = 'love_score'
+                        ) AS has_love,
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_pets'
+                              AND column_name = 'is_main_pet'
+                        ) AS has_main_pet,
+                        EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = 'v2_profiles'
+                              AND column_name = 'home_return_count'
+                        ) AS has_travel_economy,
+                        to_regclass('public.companion_gifts') IS NOT NULL AS has_gifts,
+                        to_regclass('public.region_stock_alerts') IS NOT NULL AS has_alerts
+                    """
+                )
+                row = fetch_one_dict(cur)
+                return bool(
+                    row
+                    and row.get("has_serial")
+                    and row.get("has_love")
+                    and row.get("has_main_pet")
+                    and row.get("has_travel_economy")
+                    and row.get("has_gifts")
+                    and row.get("has_alerts")
+                )
+    except Exception as exc:
+        logger.warning("Schema v2.3.1 check failed: %s", exc)
+        return False

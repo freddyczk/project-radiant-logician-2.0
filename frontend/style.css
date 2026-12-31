@@ -1593,7 +1593,7 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   color: #db2777;
 }
 
-/* Habitat Bottom Bar & Visual Age Stage Preview Selector */
+/* Habitat Bottom Bar (Natural Auto-Aging Only) */
 .habitat-bottom-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1603,30 +1603,18 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   z-index: 2;
 }
 
-.age-preview-control {
+.pending-gift-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.28rem 0.65rem;
+  gap: 0.3rem;
+  padding: 0.28rem 0.72rem;
   border-radius: 999px;
-  background: rgba(255, 251, 240, 0.92);
-  border: 2px solid var(--ink);
+  background: #fef3c7;
+  border: 2px solid #d97706;
+  color: #92400e;
   font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--ink);
-  box-shadow: 0 2px 0 rgba(45, 42, 50, 0.2);
-}
-
-.age-preview-control select {
-  border: 1.5px solid rgba(45, 42, 50, 0.35);
-  border-radius: 999px;
-  padding: 0.16rem 0.5rem;
-  background: #fffdf7;
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-weight: 700;
-  font-size: 0.76rem;
-  cursor: pointer;
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(180, 83, 9, 0.28);
 }
 
 /* 5-Stage SVG Aura Animations */
@@ -3376,4 +3364,513 @@ body.theme-night .guest-stage-meadow {
   .overworld-map-canvas {
     min-height: 360px;
   }
+}
+
+/* ============================================================================
+   TAMA-NEKO v2.3 — 8,888 1-OF-1 COMPANIONS, 13-REGION TRAVEL & GIFTING UI
+============================================================================ */
+.region-location-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0c4a6e;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.region-location-pill:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  color: #78350f;
+}
+
+.gifts-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 0.3rem;
+  margin-left: 0.2rem;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  border: 1.5px solid var(--ink);
+}
+
+.origin-signup-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+/* Location-Locked Wishing Bowl Banner */
+.studio-location-banner {
+  margin: 0.75rem 1.25rem 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.studio-location-info {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: #064e3b;
+}
+
+/* Release Gratis Golden Coins Banner */
+.release-gratis-banner {
+  padding: 0.72rem 0.9rem;
+  border-radius: 14px;
+  border: 2px solid #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  color: #78350f;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.42;
+  margin-bottom: 0.65rem;
+}
+
+/* Fortune World Current Location, Pool & Distance Fare Box */
+.world-header-pills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.world-location-banner {
+  padding: 0.42rem 0.82rem;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0c4a6e;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.world-region-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.world-region-pool {
+  margin-top: 0.55rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
+  border: 2px solid #10b981;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.world-travel-fare-box {
+  margin: 0.55rem 0;
+  padding: 0.52rem 0.7rem;
+  border-radius: 12px;
+  border: 2px dashed #0284c7;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: 0.81rem;
+  font-weight: 800;
+  line-height: 1.38;
+}
+
+.world-region-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  margin-top: 0.5rem;
+}
+
+.world-map-pin.is-current {
+  background: linear-gradient(180deg, #bbf7d0 0%, #34d399 100%);
+  border-color: #065f46;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35), 0 3px 0 var(--ink);
+  z-index: 4;
+}
+
+.world-map-pin.is-home::after {
+  content: " 🏠";
+  font-size: 0.72rem;
+}
+
+/* Profile Home Origin & Location Card */
+.origin-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.origin-summary-tile {
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.origin-tile-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.origin-set-once-box {
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 2px dashed #d97706;
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.origin-set-once-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.origin-set-once-row select {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* Gift Companion & Gifts Inbox Modals */
+.modal-gift,
+.modal-gifts-inbox {
+  max-width: 560px;
+}
+
+.gift-pet-summary-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 16px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #fffdf8 0%, #fffbeb 100%);
+}
+
+.gift-pet-svg {
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gift-pet-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+}
+
+.gift-search-results {
+  margin-top: 0.35rem;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.gift-search-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.48rem 0.7rem;
+  border: none;
+  border-bottom: 1px solid rgba(45, 55, 72, 0.14);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.gift-search-item:last-child {
+  border-bottom: none;
+}
+
+.gift-search-item:hover {
+  background: #fef3c7;
+}
+
+.gift-selected-pill {
+  margin-top: 0.35rem;
+  padding: 0.38rem 0.68rem;
+  border-radius: 10px;
+  border: 2px solid #059669;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.gift-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gift-coin-wrap {
+  margin-top: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 2px dashed #d97706;
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.gifts-inbox-body {
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.gifts-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.68rem;
+  max-height: 410px;
+  overflow-y: auto;
+}
+
+.gift-card {
+  padding: 0.82rem 0.92rem;
+  border-radius: 16px;
+  border: 2.5px solid var(--ink);
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.gift-card.gift-pending {
+  background: linear-gradient(180deg, #fffdf8 0%, #fffbeb 100%);
+  border-color: #d97706;
+}
+
+.gift-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gift-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.gift-card-note {
+  margin: 0;
+  padding: 0.42rem 0.62rem;
+  border-radius: 10px;
+  background: rgba(254, 243, 199, 0.55);
+  border: 1.5px dashed rgba(180, 83, 9, 0.38);
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--ink);
+}
+
+.gift-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.48rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .origin-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .world-header-pills {
+    align-items: stretch;
+  }
+}
+
+/* ============================================================================
+   TAMA-NEKO v2.3.1 — LOVE METER (0-8 HEARTS), MAIN PET, ELIGIBILITY & FOOTER
+============================================================================ */
+.badge-main-pet {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #78350f;
+  border-color: #92400e;
+}
+
+.love-meter-box {
+  margin-top: 0.15rem;
+  padding: 0.65rem 0.78rem;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+
+.love-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.love-xp-pill {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  border: 1.5px solid #be123c;
+  background: #fffdf8;
+  color: #be123c;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.love-hearts-row {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.love-heart-icon {
+  font-size: 1.14rem;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+
+.love-heart-icon.heart-full {
+  color: #e11d48;
+  filter: drop-shadow(0 1px 0 rgba(45, 55, 72, 0.35));
+}
+
+.love-heart-icon.heart-half {
+  color: #fb7185;
+  opacity: 0.85;
+}
+
+.love-heart-icon.heart-empty {
+  color: #cbd5e1;
+  opacity: 0.65;
+}
+
+.love-meter-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9f1239;
+}
+
+.companion-slot-main {
+  position: absolute;
+  top: -6px;
+  left: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: #fde047;
+  color: #78350f;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 rgba(45, 55, 72, 0.35);
+}
+
+.studio-eligibility-banner {
+  margin: 0.55rem 1.25rem 0;
+  padding: 0.68rem 0.92rem;
+  border-radius: 14px;
+  border: 2.5px solid #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  color: #78350f;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.42;
+}
+
+.studio-eligibility-banner.is-blocked {
+  border-color: #dc2626;
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  color: #991b1b;
+}
+
+.gifts-eligibility-note {
+  padding: 0.58rem 0.78rem;
+  border-radius: 12px;
+  border: 2px dashed #d97706;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.gift-card.gift-expired {
+  background: #f8fafc;
+  border-color: #64748b;
+}
+
+.kounkaie-copyright-footer {
+  margin: 1.4rem auto 3.8rem;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(45, 55, 72, 0.72);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 251, 240, 0.78);
+  border: 1.5px solid rgba(45, 55, 72, 0.18);
+  width: fit-content;
+  max-width: 100%;
+}
+
+body.theme-night .kounkaie-copyright-footer {
+  background: rgba(15, 23, 42, 0.76);
+  color: rgba(226, 232, 240, 0.82);
+  border-color: rgba(148, 163, 184, 0.3);
 }

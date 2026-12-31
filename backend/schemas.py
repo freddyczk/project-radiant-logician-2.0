@@ -60,11 +60,20 @@ class AuthRequest(BaseModel):
 
 
 class SignupRequest(AuthRequest):
-    """Sign-up payload requiring explicit Terms & Privacy acceptance."""
+    """Sign-up payload requiring explicit Terms & Privacy acceptance + optional home region."""
 
     consent_accepted: bool = False
     consent_version: str = Field(default="v2.2-global", min_length=1, max_length=40)
     display_name: Optional[str] = Field(default=None, max_length=40)
+    home_region: Optional[str] = Field(default=None, max_length=32)
+
+    @field_validator("home_region", mode="before")
+    @classmethod
+    def normalize_home_region(cls, value: object) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = str(value).strip().lower()
+        return cleaned or None
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -129,7 +138,7 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class PetCreateRequest(BaseModel):
-    """Wishing Bowl adoption payload: Species guaranteed, 6 wish slots + coin offering (>=33)."""
+    """Location-locked Wishing Bowl adoption payload: Species guaranteed, 1-of-1 serial in current region."""
 
     name: str = Field(..., min_length=1, max_length=40)
     species: str = Field(..., min_length=1, max_length=32)
@@ -142,6 +151,8 @@ class PetCreateRequest(BaseModel):
     coin_offering: int = Field(default=MIN_WISHING_BOWL_COINS, ge=MIN_WISHING_BOWL_COINS, le=9999)
     wishing_bowl: bool = True
     set_active: bool = True
+    target_region: Optional[str] = Field(default=None, max_length=32)
+    desired_serial: Optional[int] = Field(default=None, ge=1)
 
     @field_validator("name")
     @classmethod
@@ -182,6 +193,7 @@ class PetUpdateRequest(BaseModel):
     primary_trait: Optional[str] = Field(default=None, min_length=1, max_length=32)
     action: Optional[CareAction] = None
     is_active: Optional[bool] = None
+    is_main_pet: Optional[bool] = None
     is_favorite: Optional[bool] = None
     affinity: Optional[int] = Field(default=None, ge=0, le=100)
     level: Optional[int] = Field(default=None, ge=1, le=MAX_PET_LEVEL)
@@ -353,3 +365,44 @@ class BoardReportCreateRequest(BaseModel):
     @classmethod
     def validate_reason(cls, value: str) -> str:
         return _normalize_non_empty_text(value, "reason", 3, 200)
+
+
+class WorldTravelRequest(BaseModel):
+    """Request to travel from current_region to another Fortune Place."""
+
+    destination_region: str = Field(..., min_length=2, max_length=32)
+
+    @field_validator("destination_region")
+    @classmethod
+    def normalize_dest(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "destination_region", 2, 32).lower()
+
+
+class SetHomeRegionRequest(BaseModel):
+    """One-time selection of permanent Home Origin for existing accounts."""
+
+    home_region: str = Field(..., min_length=2, max_length=32)
+
+    @field_validator("home_region")
+    @classmethod
+    def normalize_home(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "home_region", 2, 32).lower()
+
+
+class CompanionGiftCreateRequest(BaseModel):
+    """Send a cozy, non-commercial Gift / Pass On offer for an owned 1-of-1 companion."""
+
+    pet_id: int = Field(..., ge=1)
+    recipient_query: str = Field(..., min_length=1, max_length=80)
+    coin_thank_you: int = Field(default=0, ge=0, le=9999)
+    note: str = Field(default="", max_length=200)
+
+    @field_validator("recipient_query")
+    @classmethod
+    def validate_recipient(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "recipient_query", 1, 80)
+
+    @field_validator("note")
+    @classmethod
+    def trim_note(cls, value: str) -> str:
+        return value.strip()[:200]

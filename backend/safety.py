@@ -2,7 +2,7 @@
 
 Layer 1 — Regex & Plain-Text Shield (fast, zero-latency):
   Automatically rejects external URLs (http/https/bit.ly/t.me/wa.me/etc.),
-  phone numbers, Malaysian NRIC / bank account patterns, crypto wallet
+  phone numbers, government ID / bank account patterns, crypto wallet
   addresses, email leaks, and OTP / money-transfer scam keywords.
 
 Layer 2 — Gemini AI Safety Classifier (`gemini-3.5-flash-lite`):
@@ -209,8 +209,8 @@ def check_gemini_safety(text: str, board_type: str = "fortune") -> dict[str, Any
         return {"safe": True, "layer": "fallback", "reason": "Passed baseline safety check."}
 
     system_prompt = (
-        "You are a strict community safety classifier for Tama-Neko: Lucky Tails Sanctuary "
-        "(a friendly Southeast & East Asian virtual pet community).\n"
+        "You are a strict community safety classifier for Tama-Neko 2: Kounkaie "
+        "(a cozy global virtual companion community).\n"
         "Inspect the user's community board post and return ONLY valid JSON with exact keys:\n"
         '{"safe": true, "reason": "Short reason"}\n'
         "or\n"

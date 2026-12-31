@@ -72,11 +72,17 @@
         </button>
 
         <div id="header-auth-actions" class="header-auth-actions hidden">
-          <span id="header-coins-pill" class="coins-pill" title="Lucky Coins">
+          <button id="btn-header-region" type="button" class="region-location-pill" title="Current Landmark — click to travel">
+            📍 <span id="header-region-text">⛰️ Titiwangsa Range</span>
+          </button>
+          <span id="header-coins-pill" class="coins-pill" title="Golden Coins">
             🪙 <span id="header-coins-count">88</span>
           </span>
           <button id="btn-daily-checkin" type="button" class="rpg-btn rpg-btn-emerald rpg-btn-sm" title="Claim +8 Coins daily (+18 on a 7-day streak)">
             🎁 Check In (+8)
+          </button>
+          <button id="btn-open-gifts" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm" title="Incoming & Sent Companion Gifts">
+            💌 Gifts <span id="gifts-unread-badge" class="gifts-unread-badge hidden">0</span>
           </button>
           <button id="btn-open-adopt" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm">
             🪙 Wishing Bowl
@@ -102,7 +108,7 @@
         </button>
         <button id="nav-btn-world" type="button" class="main-nav-tab" data-page="world">
           🌏 Fortune World
-          <span class="nav-pill-tag">13 Regions</span>
+          <span class="nav-pill-tag">13 Landmarks</span>
         </button>
         <button id="nav-btn-profile" type="button" class="main-nav-tab" data-page="profile">
           <span id="nav-avatar-thumb" class="nav-avatar-thumb" aria-hidden="true"></span>
@@ -144,7 +150,7 @@
           <div class="guest-species-info">
             <h3 id="guest-carousel-name" class="guest-species-name">Calico Maneki Cat</h3>
             <div class="guest-species-badges">
-              <span id="guest-carousel-region" class="pixel-badge badge-gold">Japan</span>
+              <span id="guest-carousel-region" class="pixel-badge badge-gold">Mount Fuji</span>
               <span id="guest-carousel-period" class="lore-tag">☯ All-Day Charm</span>
             </div>
             <p id="guest-carousel-meaning" class="guest-species-meaning">
@@ -229,6 +235,18 @@
               </div>
             </div>
 
+            <!-- Home Origin Picker (Sign-Up Only — auto-suggested from browser timezone/locale) -->
+            <div id="signup-home-region-wrap" class="field-group hidden">
+              <div class="label-action-row">
+                <label for="auth-home-region">Home Origin</label>
+                <span id="auth-home-region-hint" class="studio-hint">Your starting Fortune Place</span>
+              </div>
+              <select id="auth-home-region" aria-label="Choose your permanent Home Origin"></select>
+              <p class="origin-signup-note">
+                Sets your starting home among Kounkaie's 13 landmarks (your 1st return home every 24h is FREE!).
+              </p>
+            </div>
+
             <!-- Terms & Privacy Consent Box (Sign-Up Only, Unchecked by Default) -->
             <div id="signup-consent-wrap" class="consent-box hidden">
               <label class="consent-checkbox-label">
@@ -257,6 +275,9 @@
           </p>
         </div>
       </div>
+      <footer class="kounkaie-copyright-footer">
+        © All Rights Reserved · project-radiant-logician-2.3.1 (tama-neko-2.3.1)
+      </footer>
     </section>
 
     <!-- =========================================================
@@ -273,7 +294,8 @@
           <div class="companions-header">
             <div class="companions-title-group">
               <h2>My Sanctuary Companions</h2>
-              <span id="collection-progress-badge" class="pixel-badge badge-gold">0 Adopted</span>
+              <span id="collection-progress-badge" class="pixel-badge badge-gold">0 / 8 Companions</span>
+              <span id="adoption-gate-pill" class="pixel-badge badge-sky">Ready to Adopt</span>
               <span id="header-streak-badge" class="pixel-badge badge-emerald">Streak: 0d</span>
             </div>
 
@@ -354,9 +376,11 @@
           <div id="active-pet-content" class="habitat-hero-grid hidden">
             <div class="habitat-creature-zone">
               <div class="habitat-top-ribbons">
+                <span id="pet-main-badge" class="pixel-badge badge-main-pet hidden">★ MAIN PET</span>
                 <span id="pet-species-tier-badge" class="pixel-badge badge-emerald">Calico Maneki Cat</span>
                 <span id="pet-age-badge" class="pixel-badge badge-sky">Age: 0 days · Infant</span>
-                <span id="pet-combo-badge" class="pixel-badge badge-gold">#0001 / 5,400</span>
+                <span id="pet-combo-badge" class="pixel-badge badge-gold">#0001 / 8,888</span>
+                <span id="pet-native-region-badge" class="pixel-badge badge-sky">⛰️ Titiwangsa Range</span>
                 <span id="pet-code-badge" class="pixel-code-tag">CAT-IVR-SLD-GBL-RED</span>
               </div>
 
@@ -383,17 +407,7 @@
 
               <div class="habitat-bottom-bar">
                 <p id="pet-appearance-summary" class="habitat-caption-pill"></p>
-                <label class="age-preview-control" title="Preview growth stages (visual only)">
-                  <span>Preview Stage:</span>
-                  <select id="pet-age-preview-select" aria-label="Preview growth stage">
-                    <option value="">Auto (Real Age)</option>
-                    <option value="infant">Infant (Wk 0–2)</option>
-                    <option value="kid">Kid (Wk 2–5)</option>
-                    <option value="teen">Teen (Wk 5–8)</option>
-                    <option value="rookie">Rookie (Wk 8–14)</option>
-                    <option value="mature">Mature (Wk 14+)</option>
-                  </select>
-                </label>
+                <span id="pet-pending-gift-badge" class="pending-gift-badge hidden">💌 Gift Offer Pending</span>
               </div>
             </div>
 
@@ -438,19 +452,29 @@
                 <span id="pet-low-bond-note" class="low-bond-note hidden">Low bond (&lt;35): odds halved</span>
               </div>
 
-              <!-- Bond Gauge + Next Level (80 Bond XP) Progress -->
+              <!-- Bond Gauge (Daily Fortune Odds) + Love Meter (0-8 Hearts & XP Speed) -->
               <div class="rpg-gauge-box">
                 <div class="gauge-label-row">
-                  <span class="pixel-label">BOND</span>
+                  <span class="pixel-label" title="Controls your Daily Fortune / Lucky Insight odds">BOND (FORTUNE ODDS)</span>
                   <span id="pet-affinity-text" class="pixel-value">50 / 100</span>
                 </div>
                 <div class="rpg-gauge-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="pet-affinity-track">
                   <div id="pet-affinity-bar" class="rpg-gauge-fill" style="width: 50%;"></div>
                 </div>
                 <div class="gauge-meta-row">
-                  <span id="pet-level-xp-text" class="meta-counts">Next LV: 0 / 80 bond</span>
+                  <span id="pet-level-xp-text" class="meta-counts">Next LV: 0 / 80 XP</span>
                   <span id="pet-meta-counts" class="meta-counts">0 notes · 0 chats</span>
                 </div>
+              </div>
+
+              <div class="love-meter-box" title="Reflects how your companion feels toward you. Higher Love Hearts speed up leveling (+5% XP per heart) and unlock new companion slots on your Main Pet.">
+                <div class="love-meter-head">
+                  <span class="pixel-label">LOVE METER</span>
+                  <span id="pet-love-xp-badge" class="love-xp-pill">+5% XP Speed</span>
+                  <span id="pet-love-text" class="pixel-value">1.0 / 8.0 ❤️</span>
+                </div>
+                <div id="pet-love-hearts-row" class="love-hearts-row" aria-label="Love hearts"></div>
+                <p class="love-meter-hint">Grows with daily check-ins &amp; care · fades gently if neglected.</p>
               </div>
 
               <!-- Care Buttons (Feed +13, Play +8, Focus +6, Pet +3) -->
@@ -474,11 +498,17 @@
               </div>
 
               <div class="hud-footer-actions">
+                <button id="btn-set-main-pet" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm" title="Switch your Main Pet (its Love Hearts unlock slots 2–8)">
+                  ★ Make Main Pet
+                </button>
                 <button id="btn-customize-pet" type="button" class="rpg-btn rpg-btn-sky rpg-btn-sm">
-                  ✨ Customize Look
+                  ✨ Customize
+                </button>
+                <button id="btn-gift-pet" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
+                  🎁 Gift
                 </button>
                 <button id="btn-release-pet" type="button" class="rpg-btn rpg-btn-coral-outline rpg-btn-sm">
-                  Release
+                  🏛️ Entrust
                 </button>
               </div>
 
@@ -637,48 +667,67 @@
         <section id="world-map-view" class="rpg-panel world-hero-panel">
           <div class="world-header-row">
             <div>
-              <span class="pixel-badge badge-emerald">🌏 FORTUNE WORLD · 13 PLAZAS</span>
+              <span class="pixel-badge badge-emerald">🌏 FORTUNE WORLD · 13 LANDMARKS · 8,888 COMPANIONS</span>
               <h2>Fortune World</h2>
               <p class="world-lead">
-                Tap any landmark pin to hang out live, match pets, make a wish, or share good news.
+                Travel across 13 scenic landmarks to visit each local Adoption Sanctuary, chat in live plazas, and make wishes.
               </p>
             </div>
-            <div id="world-net-status-banner" class="world-net-pill">
-              <span id="world-net-status-text">Player Card: Private</span>
-              <button id="btn-world-goto-profile" type="button" class="rpg-btn rpg-btn-cream rpg-btn-xs">
-                Edit in Profile
-              </button>
+            <div class="world-header-pills">
+              <div id="world-current-location-pill" class="world-location-banner">
+                📍 Currently at: <strong id="world-current-location-text">⛰️ Titiwangsa Range · Highland Mist Sanctuary</strong>
+              </div>
+              <div id="world-net-status-banner" class="world-net-pill">
+                <span id="world-net-status-text">Player Card: Private</span>
+                <button id="btn-world-goto-profile" type="button" class="rpg-btn rpg-btn-cream rpg-btn-xs">
+                  Edit in Profile
+                </button>
+              </div>
             </div>
           </div>
 
           <div class="world-map-grid">
-            <div class="world-map-canvas overworld-map-canvas" role="region" aria-label="Fortune World illustrated map">
+            <div class="world-map-canvas overworld-map-canvas" role="region" aria-label="Fortune World illustrated landmark map">
               <div id="world-map-svg-layer" class="overworld-svg-layer" aria-hidden="true"></div>
               <div id="world-map-pins" class="world-map-pins"></div>
             </div>
 
             <aside class="world-sidebar">
               <div id="world-selected-region" class="world-region-card">
-                <span class="pixel-badge badge-gold">SELECTED PLAZA</span>
-                <h3 id="world-region-name">🇲🇾 Malaysia</h3>
-                <p id="world-region-hub" class="world-region-sub">Kek Lok Si Pagoda</p>
+                <div class="world-region-top-row">
+                  <span id="world-region-status-badge" class="pixel-badge badge-gold">SELECTED LANDMARK</span>
+                  <span id="world-region-home-badge" class="pixel-badge badge-emerald hidden">🏠 HOME</span>
+                </div>
+                <h3 id="world-region-name">⛰️ Titiwangsa Range</h3>
+                <p id="world-region-hub" class="world-region-sub">🏛️ Highland Mist Sanctuary</p>
                 <p id="world-region-ambience" class="world-region-desc">
-                  Hilltop lantern pagodas, warm breeze, and cozy plaza chats.
+                  Cool mossy ridgelines, drifting clouds, and cozy lantern-lit highland trails.
                 </p>
+                <div id="world-region-pool" class="world-region-pool">
+                  🐾 684 / 684 waiting at Highland Mist Sanctuary
+                </div>
                 <div id="world-region-stats" class="world-region-stats">
                   💬 0 Chats · 🏮 0 Wishes · 💼 0 Posts
                 </div>
-                <button id="btn-enter-plaza" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
-                  🚪 Enter Plaza ▶
-                </button>
+                <div id="world-travel-fare-box" class="world-travel-fare-box">
+                  <span id="world-travel-fare-text">📍 You are currently here! Visit the Wishing Bowl to meet locals waiting at this Sanctuary.</span>
+                </div>
+                <div class="world-region-actions">
+                  <button id="btn-travel-region" type="button" class="rpg-btn rpg-btn-sky rpg-btn-full hidden">
+                    ✈️ Travel Here (20 Coins)
+                  </button>
+                  <button id="btn-enter-plaza" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
+                    🚪 Enter Plaza ▶
+                  </button>
+                </div>
               </div>
 
               <div class="world-preview-card">
                 <div class="world-preview-head">
-                  <strong>🤝 Live Plaza &amp; Pet Match</strong>
-                  <span class="pixel-badge badge-emerald">LIVE</span>
+                  <strong>🏠 24h Return-Home Travel</strong>
+                  <span class="pixel-badge badge-emerald">0% → 50% → 80%</span>
                 </div>
-                <p>See players and pets live, chat together, and Pet-Friend Match daily for bonus bond.</p>
+                <p>1st trip home every 24 hours is FREE! 2nd is 50%, 3rd is 80%, 4th+ is full distance fare.</p>
               </div>
 
               <div class="world-preview-card">
@@ -704,8 +753,8 @@
                 ← Back to Map
               </button>
               <div>
-                <h2 id="plaza-room-title" class="plaza-room-title">🇲🇾 Malaysia · Kek Lok Si Pagoda</h2>
-                <p id="plaza-room-ambience" class="plaza-room-sub">Hilltop lantern pagodas and cozy plaza chats.</p>
+                <h2 id="plaza-room-title" class="plaza-room-title">⛰️ Titiwangsa Range · Highland Mist Sanctuary</h2>
+                <p id="plaza-room-ambience" class="plaza-room-sub">Cool mossy ridgelines and cozy lantern-lit trails.</p>
               </div>
             </div>
             <div class="plaza-header-badges">
@@ -919,8 +968,8 @@
 
                 <div class="net-two-col">
                   <div class="field-group">
-                    <label for="net-area-city">City / Region</label>
-                    <input id="net-area-city" type="text" maxlength="80" placeholder="e.g., Tokyo, London, KL">
+                    <label for="net-area-city">Favorite Landmark / Hub</label>
+                    <input id="net-area-city" type="text" maxlength="80" placeholder="e.g., Mount Fuji, Marina Bay, Sun Moon Lake">
                   </div>
                   <div class="field-group">
                     <label for="net-goal">Looking For</label>
@@ -968,6 +1017,44 @@
               </form>
             </section>
 
+            <!-- Home Origin & Travel Card Inside My Profile -->
+            <section id="profile-origin-card" class="rpg-panel profile-card">
+              <div class="profile-card-head">
+                <div>
+                  <span class="pixel-badge badge-gold">TRAVEL &amp; ORIGIN</span>
+                  <h2>Home Origin &amp; Location</h2>
+                </div>
+                <button id="btn-profile-open-world" type="button" class="rpg-btn rpg-btn-sky rpg-btn-xs">
+                  🌏 Travel Map
+                </button>
+              </div>
+
+              <div class="origin-summary-grid">
+                <div class="origin-summary-tile">
+                  <span class="origin-tile-label">🏠 Home Origin</span>
+                  <strong id="profile-home-region-text">Not set yet</strong>
+                </div>
+                <div class="origin-summary-tile">
+                  <span class="origin-tile-label">📍 Current Landmark</span>
+                  <strong id="profile-current-region-text">⛰️ Titiwangsa Range · Highland Mist Sanctuary</strong>
+                </div>
+              </div>
+
+              <div id="profile-set-home-wrap" class="origin-set-once-box hidden">
+                <p class="profile-helper-text">
+                  Choose your permanent Home Origin once! Your 1st return home every 24h is FREE (then 50%, 80%, 100%).
+                </p>
+                <div class="origin-set-once-row">
+                  <select id="profile-home-region-select" aria-label="Choose your permanent Home Origin"></select>
+                  <button id="btn-set-home-region" type="button" class="rpg-btn rpg-btn-gold rpg-btn-sm">
+                    Confirm Home
+                  </button>
+                </div>
+              </div>
+
+              <div id="profile-origin-feedback" class="inline-alert hidden" role="alert"></div>
+            </section>
+
             <!-- Privacy & Data Controls Inside My Profile -->
             <section class="rpg-panel profile-card privacy-profile-card">
               <div class="profile-card-head">
@@ -995,6 +1082,9 @@
         </div>
       </div>
 
+      <footer class="kounkaie-copyright-footer">
+        © All Rights Reserved · project-radiant-logician-2.3.1 (tama-neko-2.3.1)
+      </footer>
     </section>
   </main>
 
@@ -1016,6 +1106,18 @@
         </button>
       </div>
 
+      <div id="studio-location-banner" class="studio-location-banner">
+        <div class="studio-location-info">
+          <strong id="studio-location-title">📍 Wishing at: Highland Mist Sanctuary · Titiwangsa Range</strong>
+          <span id="studio-location-pool" class="pixel-badge badge-emerald">684 / 684 waiting at Highland Mist Sanctuary</span>
+        </div>
+        <button id="btn-studio-open-world" type="button" class="rpg-btn rpg-btn-sky rpg-btn-xs">
+          ✈️ Travel to Another Landmark
+        </button>
+      </div>
+
+      <div id="studio-eligibility-banner" class="studio-eligibility-banner hidden" role="status"></div>
+
       <div class="studio-body">
         <div class="studio-preview-col">
           <div class="studio-meadow-stage">
@@ -1025,7 +1127,7 @@
           </div>
 
           <div class="studio-meta-grid">
-            <span id="studio-combo-id" class="pixel-badge badge-gold">#0001 / 5,400</span>
+            <span id="studio-combo-id" class="pixel-badge badge-gold">#0001 / 8,888</span>
             <span id="studio-appearance-code" class="pixel-code-tag">CAT-IVR-SLD-GBL-RED</span>
           </div>
 
@@ -1035,16 +1137,16 @@
 
           <div class="studio-discovery-bar">
             <button id="btn-studio-random" type="button" class="rpg-btn rpg-btn-sky rpg-btn-full">
-              🎲 Shuffle Wish
+              🎲 Shuffle Local Wish
             </button>
             <div class="jump-id-group">
               <input
                 id="studio-jump-id"
                 type="number"
                 min="1"
-                max="5400"
-                placeholder="#1–5400"
-                aria-label="Jump to combination number 1 through 5400"
+                max="8888"
+                placeholder="#1–8888"
+                aria-label="Jump to companion number 1 through 8888"
               >
               <button id="btn-studio-jump" type="button" class="rpg-btn rpg-btn-cream">
                 Jump
@@ -1284,12 +1386,12 @@
   </div>
 
   <!-- =========================================================
-       CUSTOM CONFIRM RELEASE COMPANION MODAL
+       ENTRUST TO LOCAL SANCTUARY CONFIRMATION MODAL
   ========================================================== -->
   <div id="confirm-release-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="release-modal-title">
     <div class="rpg-panel modal-dialog modal-confirm">
       <div class="modal-header">
-        <h2 id="release-modal-title">Release Companion?</h2>
+        <h2 id="release-modal-title">Entrust to Sanctuary?</h2>
         <button id="btn-close-release" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close confirmation">
           ✕
         </button>
@@ -1297,8 +1399,11 @@
       <div class="confirm-body">
         <div id="release-pet-preview" class="release-pet-preview"></div>
         <p id="release-pet-message" class="confirm-message"></p>
+        <div id="release-gratis-banner" class="release-gratis-banner">
+          🪙 Thank-You Bonus: You'll receive <strong>+20 Gratis Golden Coins</strong> and this companion will wait happily at their local Sanctuary for another player to adopt.
+        </div>
         <p class="confirm-warning">
-          This permanently removes this companion along with its Memory Box notes, chat history, and activity logs.
+          Entrusting frees 1 of your 8 slots and clears private Memory Box notes, chat history, and activity logs.
         </p>
         <div id="release-error" class="inline-alert alert-error hidden" role="alert"></div>
       </div>
@@ -1307,7 +1412,7 @@
           Keep Companion
         </button>
         <button id="btn-confirm-release" type="button" class="rpg-btn rpg-btn-coral">
-          Release
+          🏛️ Entrust to Sanctuary
         </button>
       </div>
     </div>
@@ -1479,6 +1584,9 @@
         <button id="btn-pet-friend-match" type="button" class="rpg-btn rpg-btn-gold">
           🤝 Pet-Friend Match!
         </button>
+        <button id="btn-visitor-gift-companion" type="button" class="rpg-btn rpg-btn-sky">
+          🎁 Gift Companion
+        </button>
         <button id="btn-ok-visitor" type="button" class="rpg-btn rpg-btn-cream">
           Close
         </button>
@@ -1556,6 +1664,109 @@
           <button id="btn-submit-report" type="submit" class="rpg-btn rpg-btn-coral">⚑ Submit Report</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       GIFT COMPANION / PASS ON MODAL (Cozy, Non-Commercial)
+  ========================================================== -->
+  <div id="gift-send-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gift-send-title">
+    <div class="rpg-panel modal-dialog modal-confirm modal-gift">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-gold">🎁 PASS ON COMPANION</span>
+          <h2 id="gift-send-title">Gift Companion</h2>
+        </div>
+        <button id="btn-close-gift-send" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close gift companion dialog">
+          ✕
+        </button>
+      </div>
+      <form id="gift-send-form" class="recovery-form" novalidate>
+        <div class="gift-pet-summary-card">
+          <div id="gift-send-pet-preview" class="gift-pet-svg"></div>
+          <div class="gift-pet-meta">
+            <strong id="gift-send-pet-label">Mochi</strong>
+            <span id="gift-send-pet-serial" class="pixel-badge badge-gold">#0001 / 8,888</span>
+            <p class="profile-helper-text">Holds 1 of your 8 slots for up to 48 hours until accepted or expired. Private notes &amp; chats clear on accept.</p>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="gift-recipient-input">Pass On To (Display Name or Player ID)</label>
+          <input
+            id="gift-recipient-input"
+            type="text"
+            maxlength="80"
+            placeholder="Search a player's name or paste their Player ID…"
+            autocomplete="off"
+            required
+          >
+          <div id="gift-recipient-results" class="gift-search-results hidden"></div>
+          <div id="gift-selected-recipient-pill" class="gift-selected-pill hidden"></div>
+        </div>
+
+        <div class="field-group">
+          <span class="profile-field-label">Gift Option</span>
+          <div class="gift-mode-row">
+            <button id="gift-mode-free" type="button" class="offering-chip active">🎁 Free Gift (0 Coins)</button>
+            <button id="gift-mode-coins" type="button" class="offering-chip">🪙 Gift with Coin Thank-You</button>
+          </div>
+          <div id="gift-coin-wrap" class="gift-coin-wrap hidden">
+            <label for="gift-coin-input">Optional Golden Coins Thank-You (from recipient on accept)</label>
+            <input id="gift-coin-input" type="number" min="1" max="9999" value="25">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="gift-note-input">Warm Note (Optional)</label>
+          <input
+            id="gift-note-input"
+            type="text"
+            maxlength="200"
+            placeholder="e.g., Hope they bring bright mornings to your meadow!"
+          >
+        </div>
+
+        <div id="gift-send-error" class="inline-alert alert-error hidden" role="alert"></div>
+
+        <div class="confirm-footer">
+          <button id="btn-cancel-gift-send" type="button" class="rpg-btn rpg-btn-soft">Cancel</button>
+          <button id="btn-submit-gift-send" type="submit" class="rpg-btn rpg-btn-gold">🎁 Send Gift</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       GIFTS INBOX MODAL (Incoming & Sent Companion Gifts)
+  ========================================================== -->
+  <div id="gifts-inbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gifts-inbox-title">
+    <div class="rpg-panel modal-dialog modal-confirm modal-gifts-inbox">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-emerald">💌 COMPANION GIFTS</span>
+          <h2 id="gifts-inbox-title">Gifts Inbox</h2>
+        </div>
+        <button id="btn-close-gifts-inbox" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close gifts inbox">
+          ✕
+        </button>
+      </div>
+      <div class="gifts-inbox-body">
+        <div class="board-tabs-bar" role="tablist">
+          <button id="btn-gifts-tab-incoming" type="button" class="board-tab-btn active" role="tab" aria-selected="true">
+            📥 Incoming (<span id="gifts-tab-in-count">0</span>)
+          </button>
+          <button id="btn-gifts-tab-outgoing" type="button" class="board-tab-btn" role="tab" aria-selected="false">
+            📤 Sent (<span id="gifts-tab-out-count">0</span>)
+          </button>
+        </div>
+        <div id="gifts-eligibility-note" class="gifts-eligibility-note hidden" role="status"></div>
+        <div id="gifts-inbox-error" class="inline-alert alert-error hidden" role="alert"></div>
+        <div id="gifts-inbox-list" class="gifts-inbox-list"></div>
+      </div>
+      <div class="confirm-footer">
+        <button id="btn-ok-gifts-inbox" type="button" class="rpg-btn rpg-btn-cream">Close</button>
+      </div>
     </div>
   </div>
 

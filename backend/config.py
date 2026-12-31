@@ -17,10 +17,18 @@ load_dotenv(dotenv_path=ENV_PATH, override=False)
 
 DEFAULT_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "https://tama-neko-2.tama-neko.workers.dev",
     "http://127.0.0.1:5500",
     "http://localhost:5500",
     "http://127.0.0.1:8000",
+    "http://127.0.0.1:8001",
     "null",
+)
+
+REQUIRED_CORS_ORIGINS: tuple[str, ...] = (
+    "https://tama-neko-2.tama-neko.workers.dev",
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
 )
 
 # Exact placeholder fragments from `backend/.env.example` used to detect
@@ -41,18 +49,21 @@ def _read_env(name: str, default: str = "") -> str:
 def _parse_cors_origins(raw_value: str) -> list[str]:
     """Parse a comma-separated CORS_ORIGINS string into explicit origins.
 
+    Always ensures the production Workers origin and local dev origins are present.
     Never returns wildcard '*' because CORS is configured with credentials.
     """
-    if not raw_value:
-        return list(DEFAULT_CORS_ORIGINS)
-
     parsed: list[str] = []
-    for item in raw_value.split(","):
+    source_items = raw_value.split(",") if raw_value else list(DEFAULT_CORS_ORIGINS)
+    for item in source_items:
         origin = item.strip()
         if not origin or origin == "*":
             continue
         if origin not in parsed:
             parsed.append(origin)
+
+    for required in REQUIRED_CORS_ORIGINS:
+        if required not in parsed:
+            parsed.append(required)
 
     return parsed if parsed else list(DEFAULT_CORS_ORIGINS)
 

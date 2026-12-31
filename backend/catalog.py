@@ -1,34 +1,45 @@
-"""Single source of truth for Tama-Neko v2.2 Phase 2 (Lucky Tails Sanctuary).
+"""Single source of truth for Tama-Neko 2: Kounkaie (v2.3.1).
 
 Math breakdown (strictly enforced at import time):
-    12 SEA & East Asia species x 6 coat colors x 3 patterns x 5 accessories x 5 collars
-    = 12 x 450
-    = 5,400 deterministic combinations (combo_id 1 .. 5400)
+    12 species x 8 coat colors x 4 patterns x 5 charms x 5 collars = 9,600 raw pool
+    Deterministically sliced uniformly per species (8 species x 741 + 4 species x 740)
+    = EXACTLY 8,888 unique 1-of-1 companions (catalog_serial #0001 .. #8888),
+    ready for expandable +88 Bonus Drops per landmark.
 
-Also houses:
-- Legacy species metadata fallback (`dove`, `hamster`) so existing v2.1 pets stay intact.
-- 8 Lucky Traits (Lv. 1..30 each) & care-action trait XP progression.
-- 5-stage real-time pet aging (Infant, Kid, Teen, Rookie, Mature).
-- Wishing Bowl ("Wish to Have") adoption roller with hidden internal weights (3 / 6 / 8).
-- User Avatar builder & optional Fortune Networking Profile option definitions.
+Proportionate 13-Landmark Native Sanctuary Split:
+    native_region = VALID_PLAZA_IDS[(catalog_serial - 1) % 13]
+    -> 9 landmarks x 684 + 4 landmarks x 683 = 6,156 + 2,732 = 8,888 total!
+    Every landmark sanctuary naturally hosts 56-57 unique variants of every species.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 import random
 from typing import Any, Optional
 
-TOTAL_COMBINATIONS: int = 5400
+TOTAL_COMBINATIONS: int = 8888
 MAX_PET_LEVEL: int = 88
 MAX_TRAIT_LEVEL: int = 30
 TRAIT_XP_PER_LEVEL: int = 30
+MAX_OWNED_PETS: int = 8
+ADOPTION_COOLDOWN_DAYS: int = 8
+MAX_LOVE_SCORE: float = 8.0
+DEFAULT_LOVE_SCORE: float = 1.0
+LOVE_XP_BONUS_PER_HEART: float = 0.05
+LOVE_DECAY_GRACE_HOURS: float = 24.0
+LOVE_DECAY_PER_DAY: float = 0.25
+GIFT_EXPIRY_HOURS: int = 48
+BONUS_DROP_BATCH_SIZE: int = 88
+STOCK_ALERT_RATIO: float = 0.10
 DEFAULT_COLLAR_COLOR: str = "crimson_red"
+DEFAULT_REGION_ID: str = "titiwangsa_range"
 MIN_WISHING_BOWL_COINS: int = 33
+RELEASE_GRATIS_BASE_COINS: int = 20
 
-# 12 SEA & East Asia Real-Life Lucky Species (ordered deterministically for combo_id 1..5400)
+# 12 Lucky Species mapped strictly to the 13 Landmark Fortune Places (zero country names)
 SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
     {
         "id": "cat",
@@ -38,12 +49,12 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "CAT",
         "tier": "standard",
         "active_period": "balanced",
-        "region": "Japan",
+        "region": "Mount Fuji",
         "accent_hex": "#E05A47",
-        "origin": "Classic Japanese beckoning shop cat",
+        "origin": "Classic beckoning shrine shop cat of the Snowpeak foothills",
         "lucky_story": (
-            "Beloved across Kyoto and bustling corner shops for welcoming good friends "
-            "and happy surprises."
+            "Beloved along cedar-lined mountain trails and cozy corner teahouses for "
+            "welcoming good friends and happy surprises."
         ),
         "modern_meaning": (
             "Warm, welcoming, and always waving good luck your way—day or night."
@@ -65,9 +76,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "OYN",
         "tier": "standard",
         "active_period": "day",
-        "region": "Malaysia",
+        "region": "Titiwangsa Range",
         "accent_hex": "#F97316",
-        "origin": "Beloved sunny ginger tabby of neighborhood street cafés",
+        "origin": "Beloved sunny ginger tabby of misty highland cafés",
         "lucky_story": (
             "Famous for strolling into any room like it owns the place, Oyen brings "
             "fearless cheer wherever it naps."
@@ -92,9 +103,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "SCF",
         "tier": "standard",
         "active_period": "night",
-        "region": "Japan & Korea",
+        "region": "Hallasan Mountain",
         "accent_hex": "#8B5CF6",
-        "origin": "Cozy owl-eared indoor cat adored across late-night study desks",
+        "origin": "Cozy owl-eared indoor cat of quiet wildflower-ridge cottages",
         "lucky_story": (
             "With its round owl face and softly folded ears, it turns quiet evenings "
             "into peaceful company."
@@ -106,7 +117,7 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
             "*Mew~* (tucks neatly into a soft owl-round loaf with folded ears)",
             "*Prrr...* (blinks big round eyes calmly under warm lamp light)",
             "*Trill~* (stretches gently on a cozy evening cushion)",
-            "*Soft meow* (sits upright like a polite little Buddha cat)",
+            "*Soft meow* (sits upright like a polite little lantern guardian)",
             "*Purr~* (rests a velvet paw quietly beside your notebook)",
             "*Mrrp~* (listens peacefully to the quiet hum of the evening)",
         ],
@@ -119,9 +130,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "SHB",
         "tier": "standard",
         "active_period": "day",
-        "region": "Japan",
+        "region": "Mount Fuji",
         "accent_hex": "#D98A3A",
-        "origin": "Loyal Japanese companion with a signature curled tail",
+        "origin": "Loyal highland-trail companion with a signature curled tail",
         "lucky_story": (
             "Treasured for tidy habits, bright alertness, and sticking by your side "
             "through every season."
@@ -146,9 +157,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "CRG",
         "tier": "standard",
         "active_period": "day",
-        "region": "Taiwan & Korea",
+        "region": "Sun Moon Lake",
         "accent_hex": "#EA580C",
-        "origin": "Big-hearted little loaf beloved in sunlit city parks",
+        "origin": "Big-hearted little loaf beloved along sunlit alpine lake paths",
         "lucky_story": (
             "Short legs, endless bounce—Corgis are tiny hype-captains who brighten "
             "every walk."
@@ -173,9 +184,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "POM",
         "tier": "standard",
         "active_period": "day",
-        "region": "Taiwan & Korea",
+        "region": "Victoria Harbour",
         "accent_hex": "#F59E0B",
-        "origin": "Fluffy cloud-maned pocket pup with a bright fox smile",
+        "origin": "Fluffy cloud-maned pocket pup of glowing waterfront promenades",
         "lucky_story": (
             "Tiny fluffball, massive personality—famous for sparkling charm and "
             "happy twirls."
@@ -200,11 +211,11 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "ARW",
         "tier": "standard",
         "active_period": "day",
-        "region": "Malaysia",
+        "region": "Titiwangsa Range",
         "accent_hex": "#D97706",
-        "origin": "Golden 'Dragon Fish' prized for shimmering scales and poise",
+        "origin": "Golden river swimmer prized for shimmering scales and poise",
         "lucky_story": (
-            "Gliding smoothly through crystal waters, the Arowana is a classic emblem "
+            "Gliding smoothly through crystal mountain waters, the Arowana is a classic emblem "
             "of steady fortune."
         ),
         "modern_meaning": (
@@ -227,9 +238,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "GLD",
         "tier": "standard",
         "active_period": "day",
-        "region": "China & Japan",
+        "region": "Li River Karsts",
         "accent_hex": "#EF4444",
-        "origin": "Classic courtyard pond Koi and flowing-tail Ryukin",
+        "origin": "Classic jade-pond Koi and flowing-tail Ryukin beneath limestone peaks",
         "lucky_story": (
             "Flourishing ponds reward gentle daily care—making Koi timeless symbols "
             "of calm abundance."
@@ -254,9 +265,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "SGL",
         "tier": "standard",
         "active_period": "night",
-        "region": "Indonesia & Malaysia",
+        "region": "Mount Bromo",
         "accent_hex": "#6366F1",
-        "origin": "Wide-eyed pocket glider that wakes up at twilight",
+        "origin": "Wide-eyed twilight pocket glider of warm caldera cloud forests",
         "lucky_story": (
             "Fearlessly gliding from branch to branch after sunset, it celebrates "
             "playful leaps and close bonds."
@@ -281,9 +292,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "HDG",
         "tier": "standard",
         "active_period": "night",
-        "region": "Global",
+        "region": "Doi Inthanon",
         "accent_hex": "#8B5A3C",
-        "origin": "Gentle twilight pocket friend from cozy home folklore",
+        "origin": "Gentle twilight pocket friend of misty summit cloud forests",
         "lucky_story": (
             "A tiny evening guardian that reminds you a soft heart can keep sturdy "
             "boundaries too."
@@ -308,9 +319,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "RAB",
         "tier": "standard",
         "active_period": "night",
-        "region": "China & Japan",
+        "region": "Sun Moon Lake",
         "accent_hex": "#A87CE6",
-        "origin": "Mid-Autumn Moon Rabbit legend and velvety lop companion",
+        "origin": "Velvety Moon Rabbit companion of lantern-lit crescent waters",
         "lucky_story": (
             "Honored during lantern-lit moon festivals as a gentle symbol of renewal "
             "and sweet beginnings."
@@ -335,9 +346,9 @@ SPECIES_CATALOG: tuple[dict[str, Any], ...] = (
         "code": "TRT",
         "tier": "standard",
         "active_period": "day",
-        "region": "Southeast Asia",
+        "region": "Tonle Sap Lake",
         "accent_hex": "#16A34A",
-        "origin": "Star-shelled companion symbolizing long life and calm",
+        "origin": "Star-shelled companion of calm mirror-still lotus waters",
         "lucky_story": (
             "Never rushed and never rattled—proof that slow, happy steps still go "
             "the farthest."
@@ -366,9 +377,9 @@ LEGACY_SPECIES_FALLBACK: dict[str, dict[str, Any]] = {
         "code": "DOV",
         "tier": "standard",
         "active_period": "day",
-        "region": "Legacy Sanctuary Companion",
+        "region": "Marina Bay",
         "accent_hex": "#38BDF8",
-        "origin": "Classic v2.1 companion symbolizing peace and clear communication",
+        "origin": "Classic waterfront companion symbolizing peace and clear communication",
         "lucky_story": "A cherished classic companion bringing calm skies.",
         "modern_meaning": "Peaceful, clear-headed, and bearing welcome news.",
         "sound_bank": [
@@ -385,9 +396,9 @@ LEGACY_SPECIES_FALLBACK: dict[str, dict[str, Any]] = {
         "code": "HAM",
         "tier": "standard",
         "active_period": "night",
-        "region": "Legacy Sanctuary Companion",
+        "region": "Ha Long Bay",
         "accent_hex": "#EAB308",
-        "origin": "Classic v2.1 pocket companion symbolizing cozy thrift and preparation",
+        "origin": "Classic pocket companion symbolizing cozy thrift and preparation",
         "lucky_story": "A cherished classic pocket friend with cozy, thrifty charm.",
         "modern_meaning": "Clever, cozy, and always tucking away little wins.",
         "sound_bank": [
@@ -398,7 +409,7 @@ LEGACY_SPECIES_FALLBACK: dict[str, dict[str, Any]] = {
     },
 }
 
-# 6 realistic coat/scale color choices.
+# 8 realistic coat/scale color choices.
 COAT_COLORS: tuple[dict[str, str], ...] = (
     {
         "key": "ivory_cream",
@@ -454,13 +465,32 @@ COAT_COLORS: tuple[dict[str, str], ...] = (
         "highlight_hex": "#FCE091",
         "stroke_hex": "#6B4C0E",
     },
+    {
+        "key": "cinnamon_fawn",
+        "label": "Cinnamon Fawn",
+        "code": "CNM",
+        "hex": "#C98E63",
+        "shadow_hex": "#9E6841",
+        "highlight_hex": "#E7BC9B",
+        "stroke_hex": "#5B3820",
+    },
+    {
+        "key": "pearl_mist",
+        "label": "Pearl Mist",
+        "code": "PRL",
+        "hex": "#E8EFF5",
+        "shadow_hex": "#C5D2DF",
+        "highlight_hex": "#FFFFFF",
+        "stroke_hex": "#5B6877",
+    },
 )
 
-# 3 realistic pattern choices.
+# 4 realistic pattern choices.
 COAT_PATTERNS: tuple[dict[str, str], ...] = (
     {"key": "solid", "label": "Solid", "code": "SLD", "hex": "#C7B299"},
     {"key": "bicolor", "label": "Bicolor / Patches", "code": "BIC", "hex": "#FFFBF2"},
     {"key": "dappled", "label": "Tabby / Dappled", "code": "DPL", "hex": "#8C6849"},
+    {"key": "tuxedo", "label": "Tuxedo / Frost", "code": "TXD", "hex": "#475569"},
 )
 
 # 5 realistic lucky accessory choices.
@@ -584,7 +614,7 @@ AVATAR_OPTIONS: dict[str, Any] = {
     "byGender": {
         "male": {
             "hairstyle": [
-                {"key": "comma_hair", "label": "Soft K-Pop Comma Hair"},
+                {"key": "comma_hair", "label": "Soft Comma Hair"},
                 {"key": "wolf_cut", "label": "Fluffy Wolf Cut"},
                 {"key": "curtain_bangs", "label": "Textured Curtain Bangs"},
                 {"key": "side_swept_crop", "label": "Handsome Side-Swept Crop"},
@@ -604,7 +634,7 @@ AVATAR_OPTIONS: dict[str, Any] = {
                 {"key": "smart_blazer", "label": "Smart Casual Blazer"},
                 {"key": "knit_overshirt", "label": "Cozy Knit Overshirt"},
                 {"key": "zip_hoodie", "label": "Streetwear Zip Hoodie"},
-                {"key": "batik_shirt", "label": "Modern Nusantara Batik Shirt"},
+                {"key": "batik_shirt", "label": "Modern Heritage Batik Shirt"},
                 {"key": "cardigan_vest", "label": "Preppy Cardigan Vest"},
             ],
             "attireColor": [
@@ -630,7 +660,7 @@ AVATAR_OPTIONS: dict[str, Any] = {
                 {"key": "wavy_bob", "label": "Fluffy Wavy Bob"},
                 {"key": "half_up_ribbon", "label": "Half-Up Ribbon Waves"},
                 {"key": "high_twin_tails", "label": "Cute High Twin Tails"},
-                {"key": "korean_lob", "label": "Pretty Korean Lob"},
+                {"key": "korean_lob", "label": "Pretty Layered Lob"},
                 {"key": "braided_ponytail", "label": "Side-Swept Braided Ponytail"},
             ],
             "hairColor": [
@@ -646,7 +676,7 @@ AVATAR_OPTIONS: dict[str, Any] = {
                 {"key": "cropped_hoodie", "label": "Pastel Cropped Hoodie"},
                 {"key": "puff_blouse", "label": "Puff-Sleeve Sanctuary Blouse"},
                 {"key": "tailored_blazer", "label": "Chic Tailored Blazer"},
-                {"key": "kebaya_batik", "label": "Modern Nusantara Kebaya/Batik"},
+                {"key": "kebaya_batik", "label": "Modern Heritage Kebaya/Batik"},
                 {"key": "sweater_vest", "label": "Cute Knit Sweater Vest"},
             ],
             "attireColor": [
@@ -739,165 +769,232 @@ NETWORKING_GOALS: tuple[str, ...] = (
     "Good Vibes Only",
 )
 
-# 13 SEA & East Asia Fortune World Plaza Rooms (Original Overworld Map Landmarks)
+# 13 Landmark-Only Fortune Places & Local Adoption Sanctuaries (zero country names!)
 FORTUNE_WORLD_COUNTRIES: tuple[dict[str, Any], ...] = (
     {
-        "id": "malaysia",
-        "code": "MY",
-        "name": "Malaysia",
-        "landmark": "Kek Lok Si Pagoda",
-        "hub": "Kek Lok Si Pagoda · Penang & KL",
-        "ambience": "Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.",
-        "flag": "🇲🇾",
-        "x": 30,
-        "y": 73,
-        "accent_hex": "#F59E0B",
-    },
-    {
-        "id": "singapore",
-        "code": "SG",
-        "name": "Singapore",
-        "landmark": "Merlion Fountain",
-        "hub": "Merlion Fountain · Marina Bay",
-        "ambience": "Sparkling waterfront breeze, garden walkways, and bustling crossroads energy.",
-        "flag": "🇸🇬",
-        "x": 34,
-        "y": 81,
-        "accent_hex": "#0EA5E9",
-    },
-    {
-        "id": "indonesia",
-        "code": "ID",
-        "name": "Indonesia",
-        "landmark": "Tirta Empul Spring",
-        "hub": "Tirta Empul Spring · Bali & Nusantara",
-        "ambience": "Clear mountain courtyard springs, frangipani blossoms, and calm renewal.",
-        "flag": "🇮🇩",
-        "x": 45,
-        "y": 89,
+        "id": "titiwangsa_range",
+        "code": "TWR",
+        "name": "Titiwangsa Range",
+        "landmark": "Titiwangsa Range",
+        "sanctuary_name": "Highland Mist Sanctuary",
+        "hub": "Highland Mist Sanctuary",
+        "vibe": "Misty forest mountain spine",
+        "ambience": "Cool mossy ridgelines, drifting clouds, and cozy lantern-lit highland trails.",
+        "icon": "⛰️",
+        "flag": "⛰️",
+        "x": 28,
+        "y": 72,
+        "lat": 4.65,
+        "lng": 101.35,
         "accent_hex": "#10B981",
     },
     {
-        "id": "thailand",
-        "code": "TH",
-        "name": "Thailand",
-        "landmark": "Erawan Shrine",
-        "hub": "Erawan Shrine · Bangkok",
-        "ambience": "Golden jasmine garlands, warm evening lamps, and joyful city rhythm.",
-        "flag": "🇹🇭",
-        "x": 27,
-        "y": 54,
-        "accent_hex": "#EAB308",
+        "id": "marina_bay",
+        "code": "MBY",
+        "name": "Marina Bay",
+        "landmark": "Marina Bay",
+        "sanctuary_name": "Harbor Light Pavilion",
+        "hub": "Harbor Light Pavilion",
+        "vibe": "Calm waterfront & glowing skyline",
+        "ambience": "Breezy sunlit boardwalks, shimmering reflections, and sparkling evening lights.",
+        "icon": "🌊",
+        "flag": "🌊",
+        "x": 36,
+        "y": 81,
+        "lat": 1.2834,
+        "lng": 103.8607,
+        "accent_hex": "#0EA5E9",
     },
     {
-        "id": "philippines",
-        "code": "PH",
-        "name": "Philippines",
-        "landmark": "Binondo Arch",
-        "hub": "Binondo Arch · Manila",
-        "ambience": "Festive crimson arches, friendly street food lanes, and generous smiles.",
-        "flag": "🇵🇭",
-        "x": 63,
-        "y": 63,
-        "accent_hex": "#EF4444",
-    },
-    {
-        "id": "vietnam",
-        "code": "VN",
-        "name": "Vietnam",
-        "landmark": "Hoan Kiem Tower",
-        "hub": "Hoan Kiem Tower · Hanoi",
-        "ambience": "Jade lakeside reflections, willow breezes, and timeless tortoise legends.",
-        "flag": "🇻🇳",
-        "x": 44,
-        "y": 52,
-        "accent_hex": "#16A34A",
-    },
-    {
-        "id": "japan",
-        "code": "JP",
-        "name": "Japan",
-        "landmark": "Gotokuji Temple",
-        "hub": "Gotokuji Temple · Tokyo",
-        "ambience": "Rows of serene Maneki-neko charms nestled beneath whispering cedar trees.",
-        "flag": "🇯🇵",
-        "x": 86,
+        "id": "mount_fuji",
+        "code": "MFJ",
+        "name": "Mount Fuji",
+        "landmark": "Mount Fuji",
+        "sanctuary_name": "Snowpeak Lucky Shrine",
+        "hub": "Snowpeak Lucky Shrine",
+        "vibe": "Symmetrical snow-capped peak",
+        "ambience": "Crisp mountain air, cedar shrines, and a serene snow-crowned horizon.",
+        "icon": "🗻",
+        "flag": "🗻",
+        "x": 87,
         "y": 29,
+        "lat": 35.3606,
+        "lng": 138.7274,
         "accent_hex": "#EC4899",
     },
     {
-        "id": "south_korea",
-        "code": "KR",
-        "name": "South Korea",
-        "landmark": "Namsan Wish Locks",
-        "hub": "Namsan Wish Locks · Seoul",
-        "ambience": "Panoramic hilltop terraces lined with colorful keepsake wish padlocks.",
-        "flag": "🇰🇷",
-        "x": 72,
-        "y": 27,
-        "accent_hex": "#6366F1",
+        "id": "doi_inthanon",
+        "code": "DIN",
+        "name": "Doi Inthanon",
+        "landmark": "Doi Inthanon",
+        "sanctuary_name": "Cloudcrest Haven",
+        "hub": "Cloudcrest Haven",
+        "vibe": "Cloud-forest summit & waterfalls",
+        "ambience": "Fern-draped waterfalls, golden summit pagodas, and gentle mountain mist.",
+        "icon": "🌿",
+        "flag": "🌿",
+        "x": 22,
+        "y": 49,
+        "lat": 18.5880,
+        "lng": 98.4867,
+        "accent_hex": "#22C55E",
     },
     {
-        "id": "taiwan",
-        "code": "TW",
-        "name": "Taiwan",
-        "landmark": "Jiufen Lantern Alley",
-        "hub": "Jiufen Lantern Alley · New Taipei",
-        "ambience": "Misty mountainside stone steps glowing softly with warm tea-house lanterns.",
-        "flag": "🇹🇼",
-        "x": 65,
-        "y": 44,
+        "id": "mount_bromo",
+        "code": "MBR",
+        "name": "Mount Bromo",
+        "landmark": "Mount Bromo",
+        "sanctuary_name": "Sunrise Caldera Lodge",
+        "hub": "Sunrise Caldera Lodge",
+        "vibe": "Golden sunrise over volcanic caldera",
+        "ambience": "Amber dawn skies above a vast sea of silver clouds and quiet highland ridges.",
+        "icon": "🌋",
+        "flag": "🌋",
+        "x": 49,
+        "y": 89,
+        "lat": -7.9425,
+        "lng": 112.9530,
         "accent_hex": "#F97316",
     },
     {
-        "id": "hong_kong",
-        "code": "HK",
-        "name": "Hong Kong",
-        "landmark": "Wong Tai Sin Garden",
-        "hub": "Wong Tai Sin Garden · Kowloon",
-        "ambience": "Koi bridges, pavilions, and bright harbor energy where good wishes gather.",
-        "flag": "🇭🇰",
-        "x": 54,
-        "y": 44,
-        "accent_hex": "#DC2626",
+        "id": "ha_long_bay",
+        "code": "HLB",
+        "name": "Ha Long Bay",
+        "landmark": "Ha Long Bay",
+        "sanctuary_name": "Emerald Karst Refuge",
+        "hub": "Emerald Karst Refuge",
+        "vibe": "Emerald waters & limestone karsts",
+        "ambience": "Still jade waters weaving quietly around towering mossy limestone pillars.",
+        "icon": "🏝️",
+        "flag": "🏝️",
+        "x": 45,
+        "y": 47,
+        "lat": 20.9101,
+        "lng": 107.1839,
+        "accent_hex": "#14B8A6",
     },
     {
-        "id": "china",
-        "code": "CN",
-        "name": "China",
-        "landmark": "Temple of Heaven",
-        "hub": "Temple of Heaven · Beijing",
-        "ambience": "Azure-roofed circular halls, cypress parks, and peaceful morning tai chi.",
-        "flag": "🇨🇳",
-        "x": 52,
-        "y": 24,
-        "accent_hex": "#2563EB",
+        "id": "mayon_volcano",
+        "code": "MYV",
+        "name": "Mayon Volcano",
+        "landmark": "Mayon Volcano",
+        "sanctuary_name": "Twin-Peak Hearth",
+        "hub": "Twin-Peak Hearth",
+        "vibe": "Perfect volcanic cone above green plains",
+        "ambience": "Sweeping emerald meadows leading up to a graceful symmetrical peak.",
+        "icon": "🔥",
+        "flag": "🔥",
+        "x": 69,
+        "y": 64,
+        "lat": 13.2548,
+        "lng": 123.6861,
+        "accent_hex": "#EF4444",
     },
     {
-        "id": "brunei",
-        "code": "BN",
-        "name": "Brunei",
-        "landmark": "Kampong Ayer",
-        "hub": "Kampong Ayer · Bandar Seri Begawan",
-        "ambience": "Golden-hour river walkways, stilt boardwalks, and calm Borneo hospitality.",
-        "flag": "🇧🇳",
-        "x": 51,
-        "y": 75,
-        "accent_hex": "#D97706",
-    },
-    {
-        "id": "cambodia",
-        "code": "KH",
-        "name": "Cambodia",
-        "landmark": "Angkor Lotus Terrace",
-        "hub": "Angkor Lotus Terrace · Siem Reap",
-        "ambience": "Sunlit carved stone terraces overlooking peaceful blooming lotus ponds.",
-        "flag": "🇰🇭",
-        "x": 36,
+        "id": "tonle_sap_lake",
+        "code": "TSL",
+        "name": "Tonle Sap Lake",
+        "landmark": "Tonle Sap Lake",
+        "sanctuary_name": "Mirror-Water Haven",
+        "hub": "Mirror-Water Haven",
+        "vibe": "Mirror-still inland lake",
+        "ambience": "Warm lotus-dotted reflections, floating timber decks, and peaceful sunsets.",
+        "icon": "🪷",
+        "flag": "🪷",
+        "x": 35,
         "y": 60,
+        "lat": 12.8833,
+        "lng": 104.0667,
         "accent_hex": "#8B5CF6",
     },
+    {
+        "id": "kuang_si_falls",
+        "code": "KSF",
+        "name": "Kuang Si Falls",
+        "landmark": "Kuang Si Falls",
+        "sanctuary_name": "Turquoise Falls Sanctuary",
+        "hub": "Turquoise Falls Sanctuary",
+        "vibe": "Tiered milky-turquoise jungle pools",
+        "ambience": "Sun-dappled limestone terraces cascading into cool turquoise forest pools.",
+        "icon": "💧",
+        "flag": "💧",
+        "x": 33,
+        "y": 45,
+        "lat": 19.7494,
+        "lng": 101.9918,
+        "accent_hex": "#06B6D4",
+    },
+    {
+        "id": "li_river_karsts",
+        "code": "LRK",
+        "name": "Li River Karsts",
+        "landmark": "Li River Karsts",
+        "sanctuary_name": "Jade River Pavilion",
+        "hub": "Jade River Pavilion",
+        "vibe": "Jade river & painterly limestone peaks",
+        "ambience": "Bamboo rafts drifting slowly past misty ink-wash peaks and willow banks.",
+        "icon": "🏞️",
+        "flag": "🏞️",
+        "x": 49,
+        "y": 34,
+        "lat": 25.2736,
+        "lng": 110.2900,
+        "accent_hex": "#16A34A",
+    },
+    {
+        "id": "hallasan_mountain",
+        "code": "HLM",
+        "name": "Hallasan Mountain",
+        "landmark": "Hallasan Mountain",
+        "sanctuary_name": "Meadow Breeze Shrine",
+        "hub": "Meadow Breeze Shrine",
+        "vibe": "Volcanic island peak & wildflowers",
+        "ambience": "Breezy hillside blooms, stone trail markers, and wide sunlit island skies.",
+        "icon": "🌼",
+        "flag": "🌼",
+        "x": 73,
+        "y": 30,
+        "lat": 33.3617,
+        "lng": 126.5292,
+        "accent_hex": "#6366F1",
+    },
+    {
+        "id": "sun_moon_lake",
+        "code": "SML",
+        "name": "Sun Moon Lake",
+        "landmark": "Sun Moon Lake",
+        "sanctuary_name": "Crescent Basin Lodge",
+        "hub": "Crescent Basin Lodge",
+        "vibe": "Alpine sun-and-crescent basin",
+        "ambience": "Misty morning reflections, tea-scented breezes, and glowing lakeside lanterns.",
+        "icon": "🌙",
+        "flag": "🌙",
+        "x": 66,
+        "y": 44,
+        "lat": 23.8517,
+        "lng": 120.9159,
+        "accent_hex": "#F59E0B",
+    },
+    {
+        "id": "victoria_harbour",
+        "code": "VHB",
+        "name": "Victoria Harbour",
+        "landmark": "Victoria Harbour",
+        "sanctuary_name": "Evening Glow Pavilion",
+        "hub": "Evening Glow Pavilion",
+        "vibe": "Mountain-and-water glowing harbor",
+        "ambience": "Lantern-lit harbor piers framed by lush peaks and gentle starry waves.",
+        "icon": "🏮",
+        "flag": "🏮",
+        "x": 56,
+        "y": 44,
+        "lat": 22.2908,
+        "lng": 114.1733,
+        "accent_hex": "#DC2626",
+    },
 )
+
+LANDMARK_FORTUNE_PLACES = FORTUNE_WORLD_COUNTRIES
 
 _PLAZA_BY_ID: dict[str, dict[str, Any]] = {
     entry["id"]: entry for entry in FORTUNE_WORLD_COUNTRIES
@@ -931,13 +1028,237 @@ _COMPLEMENTARY_TRAIT_PAIRS: set[frozenset[str]] = {
 
 
 def get_plaza_info(plaza_id: str) -> dict[str, Any]:
-    """Validate and return metadata for one of the 13 Fortune World plazas."""
+    """Validate and return metadata for one of the 13 Fortune Places."""
     key = str(plaza_id or "").strip().lower()
     if key not in _PLAZA_BY_ID:
         raise ValueError(
-            f"Unknown plaza '{plaza_id}'. Valid plazas: {', '.join(VALID_PLAZA_IDS)}."
+            f"Unknown region '{plaza_id}'. Valid regions: {', '.join(VALID_PLAZA_IDS)}."
         )
     return deepcopy(_PLAZA_BY_ID[key])
+
+
+def sanitize_region_id(region_id: Optional[str], default: str = DEFAULT_REGION_ID) -> str:
+    """Return a valid Fortune Place ID or fall back cleanly to `default`."""
+    key = str(region_id or "").strip().lower()
+    return key if key in _PLAZA_BY_ID else default
+
+
+def get_native_region_for_serial(catalog_serial: int) -> str:
+    """Return the permanent native Landmark Fortune Place for any positive catalog_serial.
+
+    Uses exact round-robin partitioning: (serial - 1) % 13
+    -> First 9 landmarks get 684 unique companions each (6,156)
+    -> Last 4 landmarks get 683 unique companions each (2,732)
+    -> Total = 8,888 exact (and scales seamlessly for future +88 Bonus Drops)!
+    """
+    if isinstance(catalog_serial, bool) or not isinstance(catalog_serial, int):
+        raise ValueError("catalog_serial must be a positive integer.")
+    if catalog_serial < 1:
+        raise ValueError(f"catalog_serial {catalog_serial} must be >= 1.")
+    return VALID_PLAZA_IDS[(catalog_serial - 1) % len(VALID_PLAZA_IDS)]
+
+
+def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Return great-circle distance in kilometers between two WGS84 coordinates."""
+    r_km = 6371.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lam = math.radians(lng2 - lng1)
+    a = (
+        math.sin(d_phi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2.0) ** 2
+    )
+    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+    return r_km * c
+
+
+def compute_travel_quote(
+    from_region: str,
+    to_region: str,
+    home_region: Optional[str] = None,
+    *,
+    home_return_count: int = 0,
+    home_return_window_start: datetime | str | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute Haversine distance & Golden Coin fare with 24-hour rolling Return-Home tiers.
+
+    Returning to `home_region` within any rolling 24-hour window from the first return:
+      - 1st return home: FREE (0%)
+      - 2nd return home: 50% of normal distance cost
+      - 3rd return home: 80% of normal distance cost
+      - 4th+ return home: 100% of normal distance cost
+    Once 24 hours have passed since `home_return_window_start`, the counter resets cleanly to 0.
+    """
+    src = get_plaza_info(from_region)
+    dst = get_plaza_info(to_region)
+    norm_home = sanitize_region_id(home_region, default="") if home_region else ""
+    utc_now = now_utc or datetime.now(timezone.utc)
+    if utc_now.tzinfo is None:
+        utc_now = utc_now.replace(tzinfo=timezone.utc)
+
+    # Evaluate rolling 24-hour window for Return Home counter
+    parsed_start: datetime | None = None
+    if isinstance(home_return_window_start, datetime):
+        parsed_start = (
+            home_return_window_start
+            if home_return_window_start.tzinfo
+            else home_return_window_start.replace(tzinfo=timezone.utc)
+        )
+    elif isinstance(home_return_window_start, str) and home_return_window_start.strip():
+        try:
+            dt_val = datetime.fromisoformat(home_return_window_start.strip().replace("Z", "+00:00"))
+            parsed_start = dt_val if dt_val.tzinfo else dt_val.replace(tzinfo=timezone.utc)
+        except ValueError:
+            parsed_start = None
+
+    window_expired = parsed_start is None or (utc_now - parsed_start) >= timedelta(hours=24)
+    active_returns = 0 if window_expired else max(0, int(home_return_count or 0))
+    resets_at = (
+        None
+        if window_expired or parsed_start is None
+        else (parsed_start + timedelta(hours=24)).isoformat()
+    )
+
+    if src["id"] == dst["id"]:
+        return {
+            "from_region": src["id"],
+            "to_region": dst["id"],
+            "distance_km": 0,
+            "base_fare": 0,
+            "fare": 0,
+            "is_homecoming": False,
+            "already_here": True,
+            "return_home_multiplier": 0.0,
+            "return_home_tier_label": "",
+            "active_home_returns_24h": active_returns,
+            "home_window_resets_at": resets_at,
+        }
+
+    dist_km = int(round(haversine_km(src["lat"], src["lng"], dst["lat"], dst["lng"])))
+    base_fare = max(12, min(88, int(round(10.0 + (dist_km / 68.0)))))
+    is_homecoming = bool(norm_home and dst["id"] == norm_home)
+
+    multiplier = 1.0
+    tier_label = ""
+    if is_homecoming:
+        if active_returns == 0:
+            multiplier = 0.0
+            tier_label = "FREE (1st return home in 24h)"
+        elif active_returns == 1:
+            multiplier = 0.50
+            tier_label = "50% Fare (2nd return home in 24h)"
+        elif active_returns == 2:
+            multiplier = 0.80
+            tier_label = "80% Fare (3rd return home in 24h)"
+        else:
+            multiplier = 1.0
+            tier_label = "Standard Fare (4th+ return home in 24h)"
+        fare = 0 if multiplier == 0.0 else max(1, int(math.floor(base_fare * multiplier + 0.5)))
+    else:
+        fare = base_fare
+
+    return {
+        "from_region": src["id"],
+        "to_region": dst["id"],
+        "distance_km": dist_km,
+        "base_fare": base_fare,
+        "fare": fare,
+        "is_homecoming": is_homecoming,
+        "already_here": False,
+        "return_home_multiplier": multiplier,
+        "return_home_tier_label": tier_label,
+        "active_home_returns_24h": active_returns,
+        "home_window_resets_at": resets_at,
+    }
+
+
+def compute_release_gratis_coins(level: int, affinity: int = 50) -> int:
+    """Compute the Gratis Golden Coins thank-you bonus when entrusting a companion to its Sanctuary."""
+    lvl = max(1, min(MAX_PET_LEVEL, int(level or 1)))
+    bond = max(0, min(100, int(affinity or 0)))
+    level_bonus = min(40, (lvl - 1) * 2)
+    bond_bonus = 5 if bond >= 80 else 0
+    return RELEASE_GRATIS_BASE_COINS + level_bonus + bond_bonus
+
+
+def compute_effective_love_score(
+    stored_love: float | int | None,
+    last_interaction_at: datetime | str | None,
+    now_utc: datetime | None = None,
+) -> float:
+    """Compute live Love Meter (0.0..8.0 hearts) accounting for gentle neglect decay after 24h."""
+    base = DEFAULT_LOVE_SCORE if stored_love is None else float(stored_love)
+    base = max(0.0, min(MAX_LOVE_SCORE, base))
+
+    utc_now = now_utc or datetime.now(timezone.utc)
+    if utc_now.tzinfo is None:
+        utc_now = utc_now.replace(tzinfo=timezone.utc)
+
+    parsed: datetime | None = None
+    if isinstance(last_interaction_at, datetime):
+        parsed = (
+            last_interaction_at
+            if last_interaction_at.tzinfo
+            else last_interaction_at.replace(tzinfo=timezone.utc)
+        )
+    elif isinstance(last_interaction_at, str) and last_interaction_at.strip():
+        try:
+            dt_val = datetime.fromisoformat(last_interaction_at.strip().replace("Z", "+00:00"))
+            parsed = dt_val if dt_val.tzinfo else dt_val.replace(tzinfo=timezone.utc)
+        except ValueError:
+            parsed = None
+
+    if parsed is None:
+        return round(base, 2)
+
+    elapsed_hours = max(0.0, (utc_now - parsed).total_seconds() / 3600.0)
+    if elapsed_hours <= LOVE_DECAY_GRACE_HOURS:
+        return round(base, 2)
+
+    neglected_days = (elapsed_hours - LOVE_DECAY_GRACE_HOURS) / 24.0
+    decayed = max(0.0, base - (neglected_days * LOVE_DECAY_PER_DAY))
+    return round(decayed, 2)
+
+
+def compute_love_xp_multiplier(love_score: float) -> float:
+    """Return XP speed multiplier from Love Hearts (+5% per whole Love Heart, max +40% at 8)."""
+    whole_hearts = max(0, min(int(MAX_LOVE_SCORE), int(math.floor(float(love_score or 0.0)))))
+    return round(1.0 + (whole_hearts * LOVE_XP_BONUS_PER_HEART), 2)
+
+
+def compute_care_love_gain(
+    action: str,
+    *,
+    checked_in_today: bool = False,
+    rng: random.Random | None = None,
+) -> float:
+    """Compute gentle randomized Love Heart gain for daily care, boosted by daily login."""
+    roller = rng or random.Random()
+    ranges: dict[str, tuple[float, float]] = {
+        "feed": (0.16, 0.28),
+        "play": (0.14, 0.24),
+        "bless": (0.10, 0.18),
+        "pet": (0.06, 0.12),
+        "chat": (0.05, 0.10),
+    }
+    low, high = ranges.get(action, (0.06, 0.12))
+    gain = roller.uniform(low, high)
+    if checked_in_today:
+        gain *= 1.20
+    return round(gain, 2)
+
+
+def compute_checkin_love_gain(
+    *,
+    is_main_pet: bool = False,
+    rng: random.Random | None = None,
+) -> float:
+    """Compute daily-login Love Heart boost awarded on daily check-in."""
+    roller = rng or random.Random()
+    low, high = (0.28, 0.48) if is_main_pet else (0.14, 0.26)
+    return round(roller.uniform(low, high), 2)
 
 
 def compute_pet_friend_match(
@@ -1027,19 +1348,19 @@ def compute_pet_friend_match(
 
 # Grounded, friendly companion name suggestions exposed via GET /catalog/appearances.
 SUGGESTED_NAMES: tuple[dict[str, str], ...] = (
-    {"name": "Fuku", "meaning": "Good fortune and everyday blessings (Japanese)"},
-    {"name": "Oyen", "meaning": "Beloved Malaysian nickname for sunny, fearless ginger companions"},
-    {"name": "Mochi", "meaning": "Sweet rice cake symbolizing warmth, coziness, and togetherness"},
-    {"name": "Huat", "meaning": "Hokkien & Malaysian cheerful wish for thriving prosperity"},
-    {"name": "Kibo", "meaning": "Hope and steady optimism for what comes next (Japanese)"},
+    {"name": "Fuku", "meaning": "Good fortune and cozy everyday blessings"},
+    {"name": "Oyen", "meaning": "Cheerful nickname for sunny, fearless ginger companions"},
+    {"name": "Mochi", "meaning": "Sweet rice cake evoking warmth, softness, and togetherness"},
+    {"name": "Huat", "meaning": "Joyful wish for thriving energy and bright beginnings"},
+    {"name": "Kibo", "meaning": "Hope and steady optimism for what comes next"},
     {"name": "Sora", "meaning": "Open sky, clear perspective, and fresh possibilities"},
     {"name": "Hana", "meaning": "Blossom; patient daily growth and simple joy"},
-    {"name": "Yuki", "meaning": "Snow or kindness; calm clarity and gentle poise"},
+    {"name": "Yuki", "meaning": "Snowlight and kindness; calm clarity and gentle poise"},
     {"name": "Kuro", "meaning": "Deep charcoal; classic endearing name for dark-coated pets"},
     {"name": "Meko", "meaning": "Playful, warm companion nickname with gentle charm"},
     {"name": "Ren", "meaning": "Lotus; calm resilience and focus on busy days"},
     {"name": "Tora", "meaning": "Tiger; upbeat courage, energy, and determination"},
-    {"name": "Pip", "meaning": "Small seed; humble starts that compound into big wins"},
+    {"name": "Pip", "meaning": "Small seed; humble starts that grow into big wins"},
     {"name": "Clover", "meaning": "Meadow leaf treasured for attentive curiosity and good timing"},
     {"name": "Haru", "meaning": "Springtime; renewal, curiosity, and fresh beginnings"},
     {"name": "Koko", "meaning": "Warmhearted; affectionate name evoking comfort at home"},
@@ -1060,90 +1381,128 @@ _VALID_COLLAR_KEYS: tuple[str, ...] = tuple(item["key"] for item in COLLAR_COLOR
 _COMBOS_BY_ID: dict[int, dict[str, Any]] = {}
 _COMBOS_BY_TUPLE: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
 _COMBO_IDS_BY_SPECIES: dict[str, list[int]] = {}
+_COMBO_IDS_BY_REGION: dict[str, list[int]] = {rid: [] for rid in VALID_PLAZA_IDS}
+_COMBO_IDS_BY_REGION_SPECIES: dict[tuple[str, str], list[int]] = {}
 _SPECIES_RANGES: dict[str, dict[str, Any]] = {}
+_REGION_QUOTAS: dict[str, int] = {}
 
 
 def _build_catalog() -> None:
-    """Build and strictly verify all 5,400 deterministic pet combinations."""
-    combo_id = 1
+    """Build and strictly verify all 8,888 unique deterministic 1-of-1 companions.
+
+    Raw Cartesian pool per species = 8 coats x 4 patterns x 5 charms x 5 collars = 800.
+    To hit EXACTLY 8,888 across 12 species:
+      - First 8 species receive 741 unique serials each (5,928)
+      - Last 4 species receive 740 unique serials each (2,960)
+      - Total = 8,888 exact!
+    Within each species, we sample `quota` indices uniformly across 0..799 via
+    `raw_idx = (k * 800) // quota`, keeping every coat, pattern, charm & collar balanced.
+    Native habitat is permanently assigned via `VALID_PLAZA_IDS[(serial - 1) % 13]`:
+      - First 9 regions get 684 companions each (6,156)
+      - Last 4 regions get 683 companions each (2,732)
+      - Total = 8,888 exact, with 56-57 variants of every species in every region!
+    """
+    all_raw_tuples: list[tuple[dict[str, str], dict[str, str], dict[str, str], dict[str, str]]] = [
+        (primary, secondary, tertiary, collar)
+        for primary in COAT_COLORS
+        for secondary in COAT_PATTERNS
+        for tertiary in ACCESSORIES
+        for collar in COLLAR_COLORS
+    ]
+    raw_per_species = len(all_raw_tuples)  # 8 x 4 x 5 x 5 = 800
+    num_species = len(SPECIES_CATALOG)  # 12
+    base_per_species, extra_species = divmod(TOTAL_COMBINATIONS, num_species)  # 740, rem 8
+
+    serial = 1
     seen_codes: set[str] = set()
 
-    for sp in SPECIES_CATALOG:
+    for sp_idx, sp in enumerate(SPECIES_CATALOG):
         sp_id: str = sp["id"]
-        start_id = combo_id
+        quota = base_per_species + (1 if sp_idx < extra_species else 0)
+        start_id = serial
         species_ids: list[int] = []
 
-        for primary in COAT_COLORS:
-            for secondary in COAT_PATTERNS:
-                for tertiary in ACCESSORIES:
-                    for collar in COLLAR_COLORS:
-                        appearance_code = (
-                            f"{sp['code']}-{primary['code']}-"
-                            f"{secondary['code']}-{tertiary['code']}-{collar['code']}"
-                        )
-                        if appearance_code in seen_codes:
-                            raise RuntimeError(
-                                f"Duplicate appearance_code detected: {appearance_code}"
-                            )
-                        seen_codes.add(appearance_code)
+        for k in range(quota):
+            raw_idx = (k * raw_per_species) // quota
+            primary, secondary, tertiary, collar = all_raw_tuples[raw_idx]
 
-                        record: dict[str, Any] = {
-                            "species": sp_id,
-                            "tier": "standard",
-                            "trait_primary": primary["key"],
-                            "trait_secondary": secondary["key"],
-                            "trait_tertiary": tertiary["key"],
-                            "collar_color": collar["key"],
-                            "combo_id": combo_id,
-                            "appearance_code": appearance_code,
-                            "labels": {
-                                "species": sp["name"],
-                                "tier": "Realistic",
-                                "trait_primary": primary["label"],
-                                "trait_secondary": secondary["label"],
-                                "trait_tertiary": tertiary["label"],
-                                "collar_color": collar["label"],
-                                "summary": (
-                                    f"{primary['label']} {secondary['label']} {sp['name']} "
-                                    f"with {tertiary['label']} ({collar['label']} Band)"
-                                ),
-                            },
-                            "colors": {
-                                "primary_hex": primary["hex"],
-                                "shadow_hex": primary["shadow_hex"],
-                                "highlight_hex": primary["highlight_hex"],
-                                "stroke_hex": primary["stroke_hex"],
-                                "secondary_hex": secondary["hex"],
-                                "tertiary_hex": tertiary["hex"],
-                                "tertiary_accent_hex": tertiary["accent_hex"],
-                                "collar_hex": collar["hex"],
-                                "collar_accent_hex": collar["accent_hex"],
-                                "species_accent_hex": sp["accent_hex"],
-                            },
-                            "species_info": {
-                                "id": sp_id,
-                                "name": sp["name"],
-                                "active_period": sp["active_period"],
-                                "region": sp["region"],
-                                "origin": sp["origin"],
-                                "lucky_story": sp["lucky_story"],
-                                "modern_meaning": sp["modern_meaning"],
-                            },
-                        }
+            appearance_code = (
+                f"{sp['code']}-{primary['code']}-"
+                f"{secondary['code']}-{tertiary['code']}-{collar['code']}"
+            )
+            if appearance_code in seen_codes:
+                raise RuntimeError(f"Duplicate appearance_code detected: {appearance_code}")
+            seen_codes.add(appearance_code)
 
-                        key_tuple = (
-                            sp_id,
-                            primary["key"],
-                            secondary["key"],
-                            tertiary["key"],
-                            collar["key"],
-                        )
-                        _COMBOS_BY_ID[combo_id] = record
-                        _COMBOS_BY_TUPLE[key_tuple] = record
-                        species_ids.append(combo_id)
-                        combo_id += 1
+            native_region = VALID_PLAZA_IDS[(serial - 1) % len(VALID_PLAZA_IDS)]
+            region_meta = _PLAZA_BY_ID[native_region]
 
-        end_id = combo_id - 1
+            record: dict[str, Any] = {
+                "species": sp_id,
+                "tier": "standard",
+                "trait_primary": primary["key"],
+                "trait_secondary": secondary["key"],
+                "trait_tertiary": tertiary["key"],
+                "collar_color": collar["key"],
+                "combo_id": serial,
+                "catalog_serial": serial,
+                "native_region": native_region,
+                "native_region_name": region_meta["name"],
+                "native_region_landmark": region_meta["landmark"],
+                "native_sanctuary_name": region_meta["sanctuary_name"],
+                "native_region_flag": region_meta["icon"],
+                "appearance_code": appearance_code,
+                "labels": {
+                    "species": sp["name"],
+                    "tier": "1-of-1",
+                    "trait_primary": primary["label"],
+                    "trait_secondary": secondary["label"],
+                    "trait_tertiary": tertiary["label"],
+                    "collar_color": collar["label"],
+                    "native_region": f"{region_meta['icon']} {region_meta['name']} ({region_meta['sanctuary_name']})",
+                    "summary": (
+                        f"{primary['label']} {secondary['label']} {sp['name']} "
+                        f"with {tertiary['label']} ({collar['label']} Band)"
+                    ),
+                },
+                "colors": {
+                    "primary_hex": primary["hex"],
+                    "shadow_hex": primary["shadow_hex"],
+                    "highlight_hex": primary["highlight_hex"],
+                    "stroke_hex": primary["stroke_hex"],
+                    "secondary_hex": secondary["hex"],
+                    "tertiary_hex": tertiary["hex"],
+                    "tertiary_accent_hex": tertiary["accent_hex"],
+                    "collar_hex": collar["hex"],
+                    "collar_accent_hex": collar["accent_hex"],
+                    "species_accent_hex": sp["accent_hex"],
+                },
+                "species_info": {
+                    "id": sp_id,
+                    "name": sp["name"],
+                    "active_period": sp["active_period"],
+                    "region": sp["region"],
+                    "origin": sp["origin"],
+                    "lucky_story": sp["lucky_story"],
+                    "modern_meaning": sp["modern_meaning"],
+                },
+            }
+
+            key_tuple = (
+                sp_id,
+                primary["key"],
+                secondary["key"],
+                tertiary["key"],
+                collar["key"],
+            )
+            _COMBOS_BY_ID[serial] = record
+            _COMBOS_BY_TUPLE[key_tuple] = record
+            species_ids.append(serial)
+            _COMBO_IDS_BY_REGION[native_region].append(serial)
+            _COMBO_IDS_BY_REGION_SPECIES.setdefault((native_region, sp_id), []).append(serial)
+            serial += 1
+
+        end_id = serial - 1
         _COMBO_IDS_BY_SPECIES[sp_id] = species_ids
         _SPECIES_RANGES[sp_id] = {
             "id": sp_id,
@@ -1156,6 +1515,9 @@ def _build_catalog() -> None:
             "combo_id_end": end_id,
         }
 
+    for rid in VALID_PLAZA_IDS:
+        _REGION_QUOTAS[rid] = len(_COMBO_IDS_BY_REGION[rid])
+
     if len(_COMBOS_BY_ID) != TOTAL_COMBINATIONS:
         raise RuntimeError(
             f"Catalog must contain exactly {TOTAL_COMBINATIONS} combinations, "
@@ -1166,9 +1528,31 @@ def _build_catalog() -> None:
             f"Catalog must contain exactly {TOTAL_COMBINATIONS} unique appearance codes, "
             f"got {len(seen_codes)}."
         )
+    if sum(_REGION_QUOTAS.values()) != TOTAL_COMBINATIONS:
+        raise RuntimeError("13-region quotas do not sum to 8,888.")
+    counts = sorted(_REGION_QUOTAS.values())
+    if counts != ([683] * 4 + [684] * 9):
+        raise RuntimeError(f"Expected 9x684 + 4x683 region split, got {counts}.")
 
 
 _build_catalog()
+
+
+def get_region_serials(region_id: str, species: Optional[str] = None) -> list[int]:
+    """Return all deterministic catalog_serial numbers native to `region_id` (optionally filtered by species)."""
+    reg = get_plaza_info(region_id)["id"]
+    if species is None:
+        return list(_COMBO_IDS_BY_REGION[reg])
+    sp_key = _normalize_key(species, "species")
+    if sp_key not in _SPECIES_BY_KEY:
+        raise ValueError(f"Unknown species '{species}'.")
+    return list(_COMBO_IDS_BY_REGION_SPECIES.get((reg, sp_key), []))
+
+
+def get_region_quota(region_id: str) -> int:
+    """Return total unique companions native to `region_id` (684 or 683)."""
+    reg = get_plaza_info(region_id)["id"]
+    return _REGION_QUOTAS[reg]
 
 
 def _normalize_key(value: str, field_name: str) -> str:
@@ -1366,6 +1750,158 @@ def _wish_fulfillment_probability(weight: int, coin_offering: int) -> float:
     return min(0.97, base_prob + boost)
 
 
+def roll_wishing_bowl_adoption_in_region(
+    region_id: str,
+    owned_serials: set[int],
+    species: str,
+    wished_primary: str,
+    wished_secondary: str,
+    wished_tertiary: str,
+    wished_collar: str,
+    wished_gender: str,
+    wished_primary_trait: str,
+    coin_offering: int,
+    rng: random.Random | None = None,
+) -> dict[str, Any]:
+    """Run a location-locked Wishing Bowl roll strictly among UNOWNED 1-of-1 serials in `region_id`.
+
+    - Species is 100% guaranteed (as long as unowned serials of that species remain in `region_id`).
+    - Rolls wish targets using coin-boosted probabilities, then picks the best-matching
+      unowned serial in `(region_id, species)` so 1-of-1 global uniqueness is ALWAYS preserved.
+    """
+    roller = rng or random.Random()
+    offering = max(MIN_WISHING_BOWL_COINS, int(coin_offering))
+    plaza = get_plaza_info(region_id)
+
+    # Validate all 5 appearance inputs first
+    validate_and_resolve_appearance(
+        species=species,
+        trait_primary=wished_primary,
+        trait_secondary=wished_secondary,
+        trait_tertiary=wished_tertiary,
+        collar_color=wished_collar,
+    )
+
+    sp_key = _normalize_key(species, "species")
+    sp_name = _SPECIES_BY_KEY[sp_key]["name"]
+    region_all_serials = _COMBO_IDS_BY_REGION.get(plaza["id"], [])
+    region_remaining_total = sum(1 for sid in region_all_serials if sid not in owned_serials)
+    if region_remaining_total == 0:
+        raise LookupError(
+            f"All companions at {plaza['sanctuary_name']} have found homes! "
+            f"Travel to a nearby landmark or check back for the next +{BONUS_DROP_BATCH_SIZE} Bonus Drop."
+        )
+
+    region_species_serials = _COMBO_IDS_BY_REGION_SPECIES.get((plaza["id"], sp_key), [])
+    available_serials = [sid for sid in region_species_serials if sid not in owned_serials]
+    if not available_serials:
+        raise LookupError(
+            f"All {sp_name} companions at {plaza['sanctuary_name']} have found homes! "
+            f"Pick another species here, travel to a nearby landmark, or check back for the next +{BONUS_DROP_BATCH_SIZE} Bonus Drop."
+        )
+
+    wished_p = wished_primary.strip().lower()
+    wished_s = wished_secondary.strip().lower()
+    wished_t = wished_tertiary.strip().lower()
+    wished_c = wished_collar.strip().lower()
+    norm_gender = "male" if str(wished_gender).strip().lower() == "male" else "female"
+    norm_trait = normalize_trait_name(wished_primary_trait)
+
+    # Roll desired outcome for each appearance slot + gender + primary trait
+    target_match: dict[str, bool] = {}
+    for field in ("trait_primary", "trait_secondary", "trait_tertiary", "collar_color", "gender", "primary_trait"):
+        prob = _wish_fulfillment_probability(_WISHING_BOWL_WEIGHTS[field], offering)
+        target_match[field] = roller.random() < prob
+
+    rolled_gender = (
+        norm_gender
+        if target_match["gender"]
+        else ("female" if norm_gender == "male" else "male")
+    )
+    if target_match["primary_trait"]:
+        rolled_trait = norm_trait
+    else:
+        alt_traits = [t for t in LUCKY_TRAIT_NAMES if t != norm_trait]
+        rolled_trait = roller.choice(alt_traits)
+
+    # Score every available unowned serial in this region against the rolled appearance targets
+    # Weight order matches wish priority: coat (4), pattern (3), charm (2), collar (2)
+    field_weights = (
+        ("trait_primary", wished_p, 4),
+        ("trait_secondary", wished_s, 3),
+        ("trait_tertiary", wished_t, 2),
+        ("collar_color", wished_c, 2),
+    )
+    scored: list[tuple[int, int]] = []
+    best_score = -999
+    for sid in available_serials:
+        rec = _COMBOS_BY_ID[sid]
+        score = 0
+        for field_name, wished_val, weight_pts in field_weights:
+            matches_wish = rec[field_name] == wished_val
+            if target_match[field_name]:
+                score += weight_pts if matches_wish else 0
+            else:
+                # Encourage natural variety when a wish didn't trigger
+                score += 1 if not matches_wish else 0
+        if score > best_score:
+            best_score = score
+        scored.append((score, sid))
+
+    top_candidates = [sid for sc, sid in scored if sc == best_score]
+    chosen_serial = roller.choice(top_candidates)
+    resolved = deepcopy(_COMBOS_BY_ID[chosen_serial])
+
+    label_maps: dict[str, dict[str, str]] = {
+        "trait_primary": {k: v["label"] for k, v in _COLOR_BY_KEY.items()},
+        "trait_secondary": {k: v["label"] for k, v in _PATTERN_BY_KEY.items()},
+        "trait_tertiary": {k: v["label"] for k, v in _ACCESSORY_BY_KEY.items()},
+        "collar_color": {k: v["label"] for k, v in _COLLAR_BY_KEY.items()},
+        "gender": {"female": "Female ♀", "male": "Male ♂"},
+        "primary_trait": {name: name for name in LUCKY_TRAIT_NAMES},
+    }
+
+    comparisons = (
+        ("trait_primary", "Coat", wished_p, resolved["trait_primary"]),
+        ("trait_secondary", "Pattern", wished_s, resolved["trait_secondary"]),
+        ("trait_tertiary", "Charm", wished_t, resolved["trait_tertiary"]),
+        ("collar_color", "Collar", wished_c, resolved["collar_color"]),
+        ("gender", "Gender", norm_gender, rolled_gender),
+        ("primary_trait", "Trait", norm_trait, rolled_trait),
+    )
+
+    outcomes: list[dict[str, Any]] = []
+    granted_count = 0
+    for field_name, label, wished_val, rolled_val in comparisons:
+        fulfilled = wished_val == rolled_val
+        if fulfilled:
+            granted_count += 1
+        lmap = label_maps[field_name]
+        outcomes.append(
+            {
+                "field": field_name,
+                "label": label,
+                "wished": wished_val,
+                "wished_label": lmap.get(wished_val, wished_val),
+                "rolled": rolled_val,
+                "rolled_label": lmap.get(rolled_val, rolled_val),
+                "fulfilled": fulfilled,
+            }
+        )
+
+    return {
+        "appearance": resolved,
+        "catalog_serial": chosen_serial,
+        "native_region": resolved["native_region"],
+        "gender": rolled_gender,
+        "primary_trait": rolled_trait,
+        "coin_offering": offering,
+        "wishes_granted_count": granted_count,
+        "total_wishes": len(comparisons),
+        "outcomes": outcomes,
+    }
+
+
 def roll_wishing_bowl_adoption(
     species: str,
     wished_primary: str,
@@ -1377,119 +1913,20 @@ def roll_wishing_bowl_adoption(
     coin_offering: int,
     rng: random.Random | None = None,
 ) -> dict[str, Any]:
-    """Run the Wishing Bowl ("Wish to Have") adoption roll.
-
-    - Species is 100% guaranteed.
-    - All 6 wish slots roll independently using hidden internal weights (3 / 6 / 8)
-      boosted smoothly by `coin_offering` (>= 33 Lucky Coins).
-    - Never exposes raw internal weights in the returned dict.
-    """
-    roller = rng or random.Random()
-    offering = max(MIN_WISHING_BOWL_COINS, int(coin_offering))
-
-    # Validate wished inputs cleanly first so invalid values raise 400 immediately
-    validate_and_resolve_appearance(
+    """Backward-compatible wrapper rolling in the default region with an empty owned set."""
+    return roll_wishing_bowl_adoption_in_region(
+        region_id=DEFAULT_REGION_ID,
+        owned_serials=set(),
         species=species,
-        trait_primary=wished_primary,
-        trait_secondary=wished_secondary,
-        trait_tertiary=wished_tertiary,
-        collar_color=wished_collar,
+        wished_primary=wished_primary,
+        wished_secondary=wished_secondary,
+        wished_tertiary=wished_tertiary,
+        wished_collar=wished_collar,
+        wished_gender=wished_gender,
+        wished_primary_trait=wished_primary_trait,
+        coin_offering=coin_offering,
+        rng=rng,
     )
-
-    norm_gender = "male" if str(wished_gender).strip().lower() == "male" else "female"
-    norm_trait = normalize_trait_name(wished_primary_trait)
-
-    slot_specs: list[tuple[str, str, str, tuple[str, ...], dict[str, str]]] = [
-        (
-            "trait_primary",
-            "Coat Color",
-            wished_primary.strip().lower(),
-            _VALID_PRIMARY_KEYS,
-            {k: v["label"] for k, v in _COLOR_BY_KEY.items()},
-        ),
-        (
-            "trait_secondary",
-            "Coat Pattern",
-            wished_secondary.strip().lower(),
-            _VALID_SECONDARY_KEYS,
-            {k: v["label"] for k, v in _PATTERN_BY_KEY.items()},
-        ),
-        (
-            "trait_tertiary",
-            "Lucky Accessory",
-            wished_tertiary.strip().lower(),
-            _VALID_TERTIARY_KEYS,
-            {k: v["label"] for k, v in _ACCESSORY_BY_KEY.items()},
-        ),
-        (
-            "collar_color",
-            "Collar / Band",
-            wished_collar.strip().lower(),
-            _VALID_COLLAR_KEYS,
-            {k: v["label"] for k, v in _COLLAR_BY_KEY.items()},
-        ),
-        (
-            "gender",
-            "Gender",
-            norm_gender,
-            ("female", "male"),
-            {"female": "Female ♀", "male": "Male ♂"},
-        ),
-        (
-            "primary_trait",
-            "Primary Trait",
-            norm_trait,
-            LUCKY_TRAIT_NAMES,
-            {name: name for name in LUCKY_TRAIT_NAMES},
-        ),
-    ]
-
-    rolled_values: dict[str, str] = {}
-    outcomes: list[dict[str, Any]] = []
-    granted_count = 0
-
-    for field, label, wished_val, options, label_map in slot_specs:
-        weight = _WISHING_BOWL_WEIGHTS[field]
-        prob = _wish_fulfillment_probability(weight, offering)
-        fulfilled = roller.random() < prob
-
-        if fulfilled:
-            chosen = wished_val
-            granted_count += 1
-        else:
-            alternatives = [opt for opt in options if opt != wished_val]
-            chosen = roller.choice(alternatives) if alternatives else wished_val
-
-        rolled_values[field] = chosen
-        outcomes.append(
-            {
-                "field": field,
-                "label": label,
-                "wished": wished_val,
-                "wished_label": label_map.get(wished_val, wished_val),
-                "rolled": chosen,
-                "rolled_label": label_map.get(chosen, chosen),
-                "fulfilled": fulfilled,
-            }
-        )
-
-    resolved = validate_and_resolve_appearance(
-        species=species,
-        trait_primary=rolled_values["trait_primary"],
-        trait_secondary=rolled_values["trait_secondary"],
-        trait_tertiary=rolled_values["trait_tertiary"],
-        collar_color=rolled_values["collar_color"],
-    )
-
-    return {
-        "appearance": resolved,
-        "gender": rolled_values["gender"],
-        "primary_trait": rolled_values["primary_trait"],
-        "coin_offering": offering,
-        "wishes_granted_count": granted_count,
-        "total_wishes": len(slot_specs),
-        "outcomes": outcomes,
-    }
 
 
 def sanitize_avatar_config(raw: Any) -> dict[str, str]:
@@ -1595,10 +2032,10 @@ def validate_and_resolve_appearance(
     trait_tertiary: str,
     collar_color: str = DEFAULT_COLLAR_COLOR,
 ) -> dict[str, Any]:
-    """Validate a 5-axis pet selection and return its deterministic 5,400-combo record.
+    """Validate a 5-axis pet selection and return its deterministic 8,888-catalog record.
 
-    Raises:
-        ValueError: If any species, color, pattern, accessory, or collar_color is invalid.
+    If a valid 5-axis wish falls in the small unsampled gap between 8,888 and 9,600,
+    deterministically resolves to the closest indexed serial of that species.
     """
     sp_key = _normalize_key(species, "species")
     if sp_key not in _SPECIES_BY_KEY:
@@ -1628,11 +2065,30 @@ def validate_and_resolve_appearance(
             f"Invalid collar_color '{collar_color}'. Valid options: {', '.join(_VALID_COLLAR_KEYS)}."
         )
 
-    return deepcopy(_COMBOS_BY_TUPLE[(sp_key, p_key, s_key, t_key, c_key)])
+    exact = _COMBOS_BY_TUPLE.get((sp_key, p_key, s_key, t_key, c_key))
+    if exact is not None:
+        return deepcopy(exact)
+
+    # Deterministically snap to the highest-overlap indexed serial for this species
+    best_rec: dict[str, Any] | None = None
+    best_score = -1
+    for sid in _COMBO_IDS_BY_SPECIES[sp_key]:
+        rec = _COMBOS_BY_ID[sid]
+        score = (
+            (8 if rec["trait_primary"] == p_key else 0)
+            + (4 if rec["trait_secondary"] == s_key else 0)
+            + (2 if rec["trait_tertiary"] == t_key else 0)
+            + (1 if rec["collar_color"] == c_key else 0)
+        )
+        if score > best_score:
+            best_score = score
+            best_rec = rec
+    assert best_rec is not None
+    return deepcopy(best_rec)
 
 
 def resolve_by_combo_id(combo_id: int) -> dict[str, Any]:
-    """Look up a full deterministic appearance record by combo_id (1..5400)."""
+    """Look up a full deterministic 1-of-1 companion record by serial/combo_id (1..8888)."""
     if isinstance(combo_id, bool) or not isinstance(combo_id, int):
         raise ValueError(f"combo_id must be an integer between 1 and {TOTAL_COMBINATIONS}.")
     if combo_id < 1 or combo_id > TOTAL_COMBINATIONS:
@@ -1640,6 +2096,9 @@ def resolve_by_combo_id(combo_id: int) -> dict[str, Any]:
             f"combo_id {combo_id} is out of range (must be between 1 and {TOTAL_COMBINATIONS})."
         )
     return deepcopy(_COMBOS_BY_ID[combo_id])
+
+
+resolve_by_serial = resolve_by_combo_id
 
 
 def random_appearance(species: Optional[str] = None) -> dict[str, Any]:
@@ -1696,9 +2155,17 @@ def get_catalog_summary() -> dict[str, Any]:
         "max_level": MAX_PET_LEVEL,
         "max_trait_level": MAX_TRAIT_LEVEL,
         "trait_xp_per_level": TRAIT_XP_PER_LEVEL,
+        "max_owned_pets": MAX_OWNED_PETS,
+        "adoption_cooldown_days": ADOPTION_COOLDOWN_DAYS,
+        "max_love_score": MAX_LOVE_SCORE,
+        "love_xp_bonus_per_heart": LOVE_XP_BONUS_PER_HEART,
+        "gift_expiry_hours": GIFT_EXPIRY_HOURS,
+        "bonus_drop_batch_size": BONUS_DROP_BATCH_SIZE,
         "min_wishing_bowl_coins": MIN_WISHING_BOWL_COINS,
-        "formula": "12 SEA/East Asia species x 6 coat colors x 3 patterns x 5 accessories x 5 collars = 5,400",
+        "release_gratis_base_coins": RELEASE_GRATIS_BASE_COINS,
+        "formula": "8,888 unique 1-of-1 companions across 12 species & 13 Landmark Sanctuaries (9x684 + 4x683)",
         "breakdown_by_species": deepcopy(_SPECIES_RANGES),
+        "region_quotas": dict(_REGION_QUOTAS),
         "species": species_list,
         "colors": colors_list,
         "patterns": patterns_list,
@@ -1708,15 +2175,18 @@ def get_catalog_summary() -> dict[str, Any]:
         "age_stages": [dict(item) for item in AGE_STAGES],
         "avatar_options": deepcopy(AVATAR_OPTIONS),
         "networking_goals": list(NETWORKING_GOALS),
-        "fortune_world_countries": [dict(item) for item in FORTUNE_WORLD_COUNTRIES],
+        "fortune_world_countries": [
+            {**dict(item), "total_companions": _REGION_QUOTAS[item["id"]]}
+            for item in FORTUNE_WORLD_COUNTRIES
+        ],
         "wishing_board_categories": list(WISHING_BOARD_CATEGORIES),
         "fortune_board_categories": list(FORTUNE_BOARD_CATEGORIES),
         "traits": {
             "slot_labels": {
-                "trait_primary": "Coat Color",
-                "trait_secondary": "Coat Pattern",
-                "trait_tertiary": "Lucky Charm",
-                "collar_color": "Collar / Band Color",
+                "trait_primary": "Coat",
+                "trait_secondary": "Pattern",
+                "trait_tertiary": "Charm",
+                "collar_color": "Collar",
             },
             "trait_primary": colors_list,
             "trait_secondary": patterns_list,
@@ -1732,16 +2202,20 @@ if __name__ == "__main__":
     all_combo_ids = {item["combo_id"] for item in all_combos}
     all_codes = {item["appearance_code"] for item in all_combos}
 
-    assert len(all_combos) == 5400, f"Expected 5400 combos, got {len(all_combos)}"
-    assert all_combo_ids == set(range(1, 5401)), "combo_id set does not match 1..5400"
-    assert len(all_codes) == 5400, f"Expected 5400 unique codes, got {len(all_codes)}"
-    assert len(SPECIES_CATALOG) == 12, "Expected 12 regional species"
+    assert len(all_combos) == 8888, f"Expected 8888 combos, got {len(all_combos)}"
+    assert all_combo_ids == set(range(1, 8889)), "catalog_serial set does not match 1..8888"
+    assert len(all_codes) == 8888, f"Expected 8888 unique codes, got {len(all_codes)}"
+    assert len(SPECIES_CATALOG) == 12, "Expected 12 species"
     assert len(LUCKY_TRAITS) == 8, "Expected 8 Lucky Traits"
     assert len(AGE_STAGES) == 5, "Expected 5 aging stages"
-    assert len(FORTUNE_WORLD_COUNTRIES) == 13, "Expected 13 Fortune World regions"
+    assert len(FORTUNE_WORLD_COUNTRIES) == 13, "Expected 13 Fortune Places"
+
+    region_counts = {rid: len(get_region_serials(rid)) for rid in VALID_PLAZA_IDS}
+    assert sum(region_counts.values()) == 8888
+    assert sorted(region_counts.values()) == [683] * 4 + [684] * 9
 
     summary = get_catalog_summary()
-    assert summary["total_combinations"] == 5400
+    assert summary["total_combinations"] == 8888
     assert summary["max_level"] == 88
     assert summary["min_wishing_bowl_coins"] == 33
 
@@ -1756,4 +2230,4 @@ if __name__ == "__main__":
         by_id = resolve_by_combo_id(item["combo_id"])
         assert by_traits == item == by_id
 
-    print("CATALOG OK: 5400 unique SEA & East Asia lucky pet combinations verified.")
+    print("CATALOG OK: 8,888 unique 1-of-1 companions across 13 Fortune Places (9x684 + 4x683) verified.")

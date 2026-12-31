@@ -666,7 +666,7 @@
             <!-- Soft forehead shadow under voluminous parted curtains -->
             <path d="M74 116 C86 104 100 98 112 90 L128 90 C140 98 154 104 166 116 L166 94 L74 94 Z"
                   fill="${skinShadow}" opacity="0.42"/>
-            <!-- Handsome modern Korean Curtain Bangs: TWO lush lifted floating arches sweeping down past brows! -->
+            <!-- Handsome modern Curtain Bangs: TWO lush lifted floating arches sweeping down past brows! -->
             <path d="M68 128 C64 112 62 90 68 72 C76 50 100 44 120 56 C106 58 94 70 86 86 C82 96 79 108 78 120 C74 116 71 122 68 128 Z"
                   fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
             <path d="M172 128 C176 112 178 90 172 72 C164 50 140 44 120 56 C134 58 146 70 154 86 C158 96 161 108 162 120 C166 116 169 122 172 128 Z"
@@ -736,7 +736,7 @@
           <g class="avatar-hair-front">
             <path d="M74 110 C92 102 148 102 166 110 L166 94 L74 94 Z"
                   fill="${skinShadow}" opacity="0.4"/>
-            <!-- Seamless cute fluffy bob crown + curved cheek-framing strands + airy Korean bangs -->
+            <!-- Seamless cute fluffy bob crown + curved cheek-framing strands + airy bangs -->
             <path d="M76 166 C62 150 58 118 62 88 C68 62 90 48 120 48 C150 48 172 62 178 88 C182 118 178 150 164 166 C168 146 168 120 163 100 C156 94 148 94 142 100 C138 110 132 109 130 98 C124 109 116 110 112 98 C108 109 102 110 98 100 C92 94 84 94 77 100 C72 120 72 146 76 166 Z"
                   fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
             <!-- Cute bouncy ahoge hair curl on top -->
@@ -784,7 +784,7 @@
           <g class="avatar-hair-front">
             <path d="M74 114 C90 102 106 96 120 92 C134 96 150 102 166 114 L166 94 L74 94 Z"
                   fill="${skinShadow}" opacity="0.4"/>
-            <!-- Youthful pretty Korean Lob with voluminous lifted curtain swoops framing cheekbones cleanly! -->
+            <!-- Youthful pretty Layered Lob with voluminous lifted curtain swoops framing cheekbones cleanly! -->
             <path d="M74 182 C58 160 56 120 62 88 C68 58 92 46 120 56 C106 60 94 74 86 92 C78 110 74 146 74 182 Z"
                   fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
             <path d="M166 182 C182 160 184 120 178 88 C172 58 148 46 120 56 C134 60 146 74 154 92 C162 110 166 146 166 182 Z"

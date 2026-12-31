@@ -1,20 +1,33 @@
 /**
- * Tama-Neko 2: Kounkaie — 12-Species Regional Catalog, 8 Traits, 5-Stage Aging & Avatar Client
+ * Tama-Neko 2: Kounkaie — 8,888 Unique 1-of-1 Companion Catalog, 13 Regions & Travel Client
  *
  * Mirrors `backend/catalog.py` 1-to-1:
- *   12 SEA & East Asia species x 6 coat colors x 3 patterns x 5 accessories x 5 collars = 5,400 combos
- * Also preserves legacy v2.1 species metadata (`dove`, `hamster`) for existing pets.
+ *   - Exactly 8,888 unique numbered companions (#0001..#8888) across 12 species
+ *     (8 species x 741 + 4 species x 740 = 8,888), uniformly sampled from
+ *     8 coats x 4 patterns x 5 charms x 5 collars = 800 per species.
+ *   - Proportionately split across all 13 Fortune Places via `(serial - 1) % 13`:
+ *     9 regions x 684 + 4 regions x 683 = 8,888 exact!
+ *   - Haversine distance travel fare & Homecoming discount + Release Gratis Golden Coins.
  */
 
 (function attachCatalogClient(global) {
   "use strict";
 
-  const TOTAL_COMBINATIONS = 5400;
+  const TOTAL_COMBINATIONS = 8888;
   const MAX_PET_LEVEL = 88;
   const MAX_TRAIT_LEVEL = 30;
   const TRAIT_XP_PER_LEVEL = 30;
+  const MAX_OWNED_PETS = 8;
+  const ADOPTION_COOLDOWN_DAYS = 8;
+  const MAX_LOVE_SCORE = 8.0;
+  const DEFAULT_LOVE_SCORE = 1.0;
+  const LOVE_XP_BONUS_PER_HEART = 0.05;
+  const GIFT_EXPIRY_HOURS = 48;
+  const BONUS_DROP_BATCH_SIZE = 88;
   const DEFAULT_COLLAR_COLOR = "crimson_red";
+  const DEFAULT_REGION_ID = "titiwangsa_range";
   const MIN_WISHING_BOWL_COINS = 33;
+  const RELEASE_GRATIS_BASE_COINS = 20;
 
   const FALLBACK_SPECIES = [
     {
@@ -25,16 +38,16 @@
       code: "CAT",
       tier: "standard",
       active_period: "balanced",
-      region: "Japan",
+      region: "Mount Fuji",
       accent_hex: "#E05A47",
-      origin: "Classic Japanese beckoning shop cat",
+      origin: "Classic beckoning shrine shop cat of the Snowpeak foothills",
       lucky_story:
-        "Beloved across Kyoto and bustling corner shops for welcoming good friends and happy surprises.",
+        "Beloved along cedar-lined mountain trails and cozy corner teahouses for welcoming good friends and happy surprises.",
       modern_meaning:
         "Warm, welcoming, and always waving good luck your way—day or night.",
-      count: 450,
+      count: 741,
       combo_id_start: 1,
-      combo_id_end: 450,
+      combo_id_end: 741,
     },
     {
       id: "oyen",
@@ -44,16 +57,16 @@
       code: "OYN",
       tier: "standard",
       active_period: "day",
-      region: "Malaysia",
+      region: "Titiwangsa Range",
       accent_hex: "#F97316",
-      origin: "Beloved sunny ginger tabby of neighborhood street cafés",
+      origin: "Beloved sunny ginger tabby of misty highland cafés",
       lucky_story:
         "Famous for strolling into any room like it owns the place, Oyen brings fearless cheer wherever it naps.",
       modern_meaning:
         "Bold, cheeky, and always first to chase a good omen.",
-      count: 450,
-      combo_id_start: 451,
-      combo_id_end: 900,
+      count: 741,
+      combo_id_start: 742,
+      combo_id_end: 1482,
     },
     {
       id: "scottish_fold",
@@ -63,16 +76,16 @@
       code: "SCF",
       tier: "standard",
       active_period: "night",
-      region: "Japan & Korea",
+      region: "Hallasan Mountain",
       accent_hex: "#8B5CF6",
-      origin: "Cozy owl-eared indoor cat adored across late-night study desks",
+      origin: "Cozy owl-eared indoor cat of quiet wildflower-ridge cottages",
       lucky_story:
         "With its round owl face and softly folded ears, it turns quiet evenings into peaceful company.",
       modern_meaning:
         "Soft-spoken, round-eyed, and pure calm for quiet nights.",
-      count: 450,
-      combo_id_start: 901,
-      combo_id_end: 1350,
+      count: 741,
+      combo_id_start: 1483,
+      combo_id_end: 2223,
     },
     {
       id: "shiba",
@@ -82,16 +95,16 @@
       code: "SHB",
       tier: "standard",
       active_period: "day",
-      region: "Japan",
+      region: "Mount Fuji",
       accent_hex: "#D98A3A",
-      origin: "Loyal Japanese companion with a signature curled tail",
+      origin: "Loyal highland-trail companion with a signature curled tail",
       lucky_story:
         "Treasured for tidy habits, bright alertness, and sticking by your side through every season.",
       modern_meaning:
         "Loyal, proud, and always cheering on your daily wins.",
-      count: 450,
-      combo_id_start: 1351,
-      combo_id_end: 1800,
+      count: 741,
+      combo_id_start: 2224,
+      combo_id_end: 2964,
     },
     {
       id: "corgi",
@@ -101,16 +114,16 @@
       code: "CRG",
       tier: "standard",
       active_period: "day",
-      region: "Taiwan & Korea",
+      region: "Sun Moon Lake",
       accent_hex: "#EA580C",
-      origin: "Big-hearted little loaf beloved in sunlit city parks",
+      origin: "Big-hearted little loaf beloved along sunlit alpine lake paths",
       lucky_story:
         "Short legs, endless bounce—Corgis are tiny hype-captains who brighten every walk.",
       modern_meaning:
         "Upbeat, bouncy, and guaranteed to lift the mood of any room.",
-      count: 450,
-      combo_id_start: 1801,
-      combo_id_end: 2250,
+      count: 741,
+      combo_id_start: 2965,
+      combo_id_end: 3705,
     },
     {
       id: "pomeranian",
@@ -120,16 +133,16 @@
       code: "POM",
       tier: "standard",
       active_period: "day",
-      region: "Taiwan & Korea",
+      region: "Victoria Harbour",
       accent_hex: "#F59E0B",
-      origin: "Fluffy cloud-maned pocket pup with a bright fox smile",
+      origin: "Fluffy cloud-maned pocket pup of glowing waterfront promenades",
       lucky_story:
         "Tiny fluffball, massive personality—famous for sparkling charm and happy twirls.",
       modern_meaning:
         "Fluffy, chatty, and overflowing with sunny confidence.",
-      count: 450,
-      combo_id_start: 2251,
-      combo_id_end: 2700,
+      count: 741,
+      combo_id_start: 3706,
+      combo_id_end: 4446,
     },
     {
       id: "arowana",
@@ -139,16 +152,16 @@
       code: "ARW",
       tier: "standard",
       active_period: "day",
-      region: "Malaysia",
+      region: "Titiwangsa Range",
       accent_hex: "#D97706",
-      origin: "Golden 'Dragon Fish' prized for shimmering scales and poise",
+      origin: "Golden river swimmer prized for shimmering scales and poise",
       lucky_story:
-        "Gliding smoothly through crystal waters, the Arowana is a classic emblem of steady fortune.",
+        "Gliding smoothly through crystal mountain waters, the Arowana is a classic emblem of steady fortune.",
       modern_meaning:
         "Graceful, sharp-eyed, and a shimmering sign of good timing.",
-      count: 450,
-      combo_id_start: 2701,
-      combo_id_end: 3150,
+      count: 741,
+      combo_id_start: 4447,
+      combo_id_end: 5187,
     },
     {
       id: "goldfish",
@@ -158,16 +171,16 @@
       code: "GLD",
       tier: "standard",
       active_period: "day",
-      region: "China & Japan",
+      region: "Li River Karsts",
       accent_hex: "#EF4444",
-      origin: "Classic courtyard pond Koi and flowing-tail Ryukin",
+      origin: "Classic jade-pond Koi and flowing-tail Ryukin beneath limestone peaks",
       lucky_story:
         "Flourishing ponds reward gentle daily care—making Koi timeless symbols of calm abundance.",
       modern_meaning:
         "Serene, graceful, and bringing steady good flow to busy days.",
-      count: 450,
-      combo_id_start: 3151,
-      combo_id_end: 3600,
+      count: 741,
+      combo_id_start: 5188,
+      combo_id_end: 5928,
     },
     {
       id: "sugar_glider",
@@ -177,16 +190,16 @@
       code: "SGL",
       tier: "standard",
       active_period: "night",
-      region: "Indonesia & Malaysia",
+      region: "Mount Bromo",
       accent_hex: "#6366F1",
-      origin: "Wide-eyed pocket glider that wakes up at twilight",
+      origin: "Wide-eyed twilight pocket glider of warm caldera cloud forests",
       lucky_story:
         "Fearlessly gliding from branch to branch after sunset, it celebrates playful leaps and close bonds.",
       modern_meaning:
         "Curious, cuddly, and brave enough to take playful leaps.",
-      count: 450,
-      combo_id_start: 3601,
-      combo_id_end: 4050,
+      count: 740,
+      combo_id_start: 5929,
+      combo_id_end: 6668,
     },
     {
       id: "hedgehog",
@@ -196,16 +209,16 @@
       code: "HDG",
       tier: "standard",
       active_period: "night",
-      region: "Global",
+      region: "Doi Inthanon",
       accent_hex: "#8B5A3C",
-      origin: "Gentle twilight pocket friend from cozy home folklore",
+      origin: "Gentle twilight pocket friend of misty summit cloud forests",
       lucky_story:
         "A tiny evening guardian that reminds you a soft heart can keep sturdy boundaries too.",
       modern_meaning:
         "Cozy, self-reliant, and quietly guarding your peace.",
-      count: 450,
-      combo_id_start: 4051,
-      combo_id_end: 4500,
+      count: 740,
+      combo_id_start: 6669,
+      combo_id_end: 7408,
     },
     {
       id: "rabbit",
@@ -215,16 +228,16 @@
       code: "RAB",
       tier: "standard",
       active_period: "night",
-      region: "China & Japan",
+      region: "Sun Moon Lake",
       accent_hex: "#A87CE6",
-      origin: "Mid-Autumn Moon Rabbit legend and velvety lop companion",
+      origin: "Velvety Moon Rabbit companion of lantern-lit crescent waters",
       lucky_story:
         "Honored during lantern-lit moon festivals as a gentle symbol of renewal and sweet beginnings.",
       modern_meaning:
         "Gentle, nimble, and always ready for a fresh start.",
-      count: 450,
-      combo_id_start: 4501,
-      combo_id_end: 4950,
+      count: 740,
+      combo_id_start: 7409,
+      combo_id_end: 8148,
     },
     {
       id: "tortoise",
@@ -234,16 +247,16 @@
       code: "TRT",
       tier: "standard",
       active_period: "day",
-      region: "Southeast Asia",
+      region: "Tonle Sap Lake",
       accent_hex: "#16A34A",
-      origin: "Star-shelled companion symbolizing long life and calm",
+      origin: "Star-shelled companion of calm mirror-still lotus waters",
       lucky_story:
         "Never rushed and never rattled—proof that slow, happy steps still go the farthest.",
       modern_meaning:
         "Unhurried, wise, and steady through every season.",
-      count: 450,
-      combo_id_start: 4951,
-      combo_id_end: 5400,
+      count: 740,
+      combo_id_start: 8149,
+      combo_id_end: 8888,
     },
   ];
 
@@ -255,8 +268,8 @@
       label: "White Dove",
       code: "DOV",
       active_period: "day",
-      region: "Legacy Sanctuary Companion",
-      origin: "Classic v2.1 companion symbolizing peace and clear communication",
+      region: "Marina Bay",
+      origin: "Classic waterfront companion symbolizing peace and clear communication",
       lucky_story: "A cherished classic companion bringing calm skies.",
       modern_meaning: "Peaceful, clear-headed, and bearing welcome news.",
     },
@@ -267,8 +280,8 @@
       label: "Golden Hamster",
       code: "HAM",
       active_period: "night",
-      region: "Legacy Sanctuary Companion",
-      origin: "Classic v2.1 pocket companion symbolizing cozy thrift and preparation",
+      region: "Ha Long Bay",
+      origin: "Classic pocket companion symbolizing cozy thrift and preparation",
       lucky_story: "A cherished classic pocket friend with cozy, thrifty charm.",
       modern_meaning: "Clever, cozy, and always tucking away little wins.",
     },
@@ -281,12 +294,15 @@
     { key: "slate_black", label: "Charcoal Black", code: "BLK", hex: "#343844", shadow_hex: "#1F222B", highlight_hex: "#565C6E", stroke_hex: "#16181F" },
     { key: "silver_grey", label: "Soft Silver Grey", code: "SLV", hex: "#B7BFC9", shadow_hex: "#8E98A6", highlight_hex: "#DCE2E9", stroke_hex: "#4B5461" },
     { key: "golden_honey", label: "Golden Honey", code: "HNY", hex: "#E8B84B", shadow_hex: "#C49123", highlight_hex: "#FCE091", stroke_hex: "#6B4C0E" },
+    { key: "cinnamon_fawn", label: "Cinnamon Fawn", code: "CNM", hex: "#C98E63", shadow_hex: "#9E6841", highlight_hex: "#E7BC9B", stroke_hex: "#5B3820" },
+    { key: "pearl_mist", label: "Pearl Mist", code: "PRL", hex: "#E8EFF5", shadow_hex: "#C5D2DF", highlight_hex: "#FFFFFF", stroke_hex: "#5B6877" },
   ];
 
   const FALLBACK_PATTERNS = [
     { key: "solid", label: "Solid", code: "SLD", hex: "#C7B299" },
     { key: "bicolor", label: "Bicolor / Patches", code: "BIC", hex: "#FFFBF2" },
     { key: "dappled", label: "Tabby / Dappled", code: "DPL", hex: "#8C6849" },
+    { key: "tuxedo", label: "Tuxedo / Frost", code: "TXD", hex: "#475569" },
   ];
 
   const FALLBACK_ACCESSORIES = [
@@ -347,7 +363,7 @@
     byGender: {
       male: {
         hairstyle: [
-          { key: "comma_hair", label: "Soft K-Pop Comma Hair" },
+          { key: "comma_hair", label: "Soft Comma Hair" },
           { key: "wolf_cut", label: "Fluffy Wolf Cut" },
           { key: "curtain_bangs", label: "Textured Curtain Bangs" },
           { key: "side_swept_crop", label: "Handsome Side-Swept Crop" },
@@ -367,7 +383,7 @@
           { key: "smart_blazer", label: "Smart Casual Blazer" },
           { key: "knit_overshirt", label: "Cozy Knit Overshirt" },
           { key: "zip_hoodie", label: "Streetwear Zip Hoodie" },
-          { key: "batik_shirt", label: "Modern Nusantara Batik Shirt" },
+          { key: "batik_shirt", label: "Modern Heritage Batik Shirt" },
           { key: "cardigan_vest", label: "Preppy Cardigan Vest" },
         ],
         attireColor: [
@@ -393,7 +409,7 @@
           { key: "wavy_bob", label: "Fluffy Wavy Bob" },
           { key: "half_up_ribbon", label: "Half-Up Ribbon Waves" },
           { key: "high_twin_tails", label: "Cute High Twin Tails" },
-          { key: "korean_lob", label: "Pretty Korean Lob" },
+          { key: "korean_lob", label: "Pretty Layered Lob" },
           { key: "braided_ponytail", label: "Side-Swept Braided Ponytail" },
         ],
         hairColor: [
@@ -409,7 +425,7 @@
           { key: "cropped_hoodie", label: "Pastel Cropped Hoodie" },
           { key: "puff_blouse", label: "Puff-Sleeve Sanctuary Blouse" },
           { key: "tailored_blazer", label: "Chic Tailored Blazer" },
-          { key: "kebaya_batik", label: "Modern Nusantara Kebaya/Batik" },
+          { key: "kebaya_batik", label: "Modern Heritage Kebaya/Batik" },
           { key: "sweater_vest", label: "Cute Knit Sweater Vest" },
         ],
         attireColor: [
@@ -441,20 +457,22 @@
   ];
 
   const FALLBACK_COUNTRIES = [
-    { id: "malaysia", code: "MY", name: "Malaysia", landmark: "Kek Lok Si Pagoda", hub: "Kek Lok Si Pagoda · Penang & KL", ambience: "Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.", flag: "🇲🇾", x: 30, y: 73, accent_hex: "#F59E0B" },
-    { id: "singapore", code: "SG", name: "Singapore", landmark: "Merlion Fountain", hub: "Merlion Fountain · Marina Bay", ambience: "Sparkling waterfront breeze, garden walkways, and bustling crossroads energy.", flag: "🇸🇬", x: 34, y: 81, accent_hex: "#0EA5E9" },
-    { id: "indonesia", code: "ID", name: "Indonesia", landmark: "Tirta Empul Spring", hub: "Tirta Empul Spring · Bali & Nusantara", ambience: "Clear mountain courtyard springs, frangipani blossoms, and calm renewal.", flag: "🇮🇩", x: 45, y: 89, accent_hex: "#10B981" },
-    { id: "thailand", code: "TH", name: "Thailand", landmark: "Erawan Shrine", hub: "Erawan Shrine · Bangkok", ambience: "Golden jasmine garlands, warm evening lamps, and joyful city rhythm.", flag: "🇹🇭", x: 27, y: 54, accent_hex: "#EAB308" },
-    { id: "philippines", code: "PH", name: "Philippines", landmark: "Binondo Arch", hub: "Binondo Arch · Manila", ambience: "Festive crimson arches, friendly street food lanes, and generous smiles.", flag: "🇵🇭", x: 63, y: 63, accent_hex: "#EF4444" },
-    { id: "vietnam", code: "VN", name: "Vietnam", landmark: "Hoan Kiem Tower", hub: "Hoan Kiem Tower · Hanoi", ambience: "Jade lakeside reflections, willow breezes, and timeless tortoise legends.", flag: "🇻🇳", x: 44, y: 52, accent_hex: "#16A34A" },
-    { id: "japan", code: "JP", name: "Japan", landmark: "Gotokuji Temple", hub: "Gotokuji Temple · Tokyo", ambience: "Rows of serene Maneki-neko charms nestled beneath whispering cedar trees.", flag: "🇯🇵", x: 86, y: 29, accent_hex: "#EC4899" },
-    { id: "south_korea", code: "KR", name: "South Korea", landmark: "Namsan Wish Locks", hub: "Namsan Wish Locks · Seoul", ambience: "Panoramic hilltop terraces lined with colorful keepsake wish padlocks.", flag: "🇰🇷", x: 72, y: 27, accent_hex: "#6366F1" },
-    { id: "taiwan", code: "TW", name: "Taiwan", landmark: "Jiufen Lantern Alley", hub: "Jiufen Lantern Alley · New Taipei", ambience: "Misty mountainside stone steps glowing softly with warm tea-house lanterns.", flag: "🇹🇼", x: 65, y: 44, accent_hex: "#F97316" },
-    { id: "hong_kong", code: "HK", name: "Hong Kong", landmark: "Wong Tai Sin Garden", hub: "Wong Tai Sin Garden · Kowloon", ambience: "Koi bridges, pavilions, and bright harbor energy where good wishes gather.", flag: "🇭🇰", x: 54, y: 44, accent_hex: "#DC2626" },
-    { id: "china", code: "CN", name: "China", landmark: "Temple of Heaven", hub: "Temple of Heaven · Beijing", ambience: "Azure-roofed circular halls, cypress parks, and peaceful morning tai chi.", flag: "🇨🇳", x: 52, y: 24, accent_hex: "#2563EB" },
-    { id: "brunei", code: "BN", name: "Brunei", landmark: "Kampong Ayer", hub: "Kampong Ayer · Bandar Seri Begawan", ambience: "Golden-hour river walkways, stilt boardwalks, and calm Borneo hospitality.", flag: "🇧🇳", x: 51, y: 75, accent_hex: "#D97706" },
-    { id: "cambodia", code: "KH", name: "Cambodia", landmark: "Angkor Lotus Terrace", hub: "Angkor Lotus Terrace · Siem Reap", ambience: "Sunlit carved stone terraces overlooking peaceful blooming lotus ponds.", flag: "🇰🇭", x: 36, y: 60, accent_hex: "#8B5CF6" },
+    { id: "titiwangsa_range", code: "TWR", name: "Titiwangsa Range", landmark: "Titiwangsa Range", sanctuary_name: "Highland Mist Sanctuary", hub: "Highland Mist Sanctuary", vibe: "Misty forest mountain spine", ambience: "Cool mossy ridgelines, drifting clouds, and cozy lantern-lit highland trails.", icon: "⛰️", flag: "⛰️", x: 28, y: 72, lat: 4.65, lng: 101.35, total_companions: 684, accent_hex: "#10B981" },
+    { id: "marina_bay", code: "MBY", name: "Marina Bay", landmark: "Marina Bay", sanctuary_name: "Harbor Light Pavilion", hub: "Harbor Light Pavilion", vibe: "Calm waterfront & glowing skyline", ambience: "Breezy sunlit boardwalks, shimmering reflections, and sparkling evening lights.", icon: "🌊", flag: "🌊", x: 36, y: 81, lat: 1.2834, lng: 103.8607, total_companions: 684, accent_hex: "#0EA5E9" },
+    { id: "mount_fuji", code: "MFJ", name: "Mount Fuji", landmark: "Mount Fuji", sanctuary_name: "Snowpeak Lucky Shrine", hub: "Snowpeak Lucky Shrine", vibe: "Symmetrical snow-capped peak", ambience: "Crisp mountain air, cedar shrines, and a serene snow-crowned horizon.", icon: "🗻", flag: "🗻", x: 87, y: 29, lat: 35.3606, lng: 138.7274, total_companions: 684, accent_hex: "#EC4899" },
+    { id: "doi_inthanon", code: "DIN", name: "Doi Inthanon", landmark: "Doi Inthanon", sanctuary_name: "Cloudcrest Haven", hub: "Cloudcrest Haven", vibe: "Cloud-forest summit & waterfalls", ambience: "Fern-draped waterfalls, golden summit pagodas, and gentle mountain mist.", icon: "🌿", flag: "🌿", x: 22, y: 49, lat: 18.5880, lng: 98.4867, total_companions: 684, accent_hex: "#22C55E" },
+    { id: "mount_bromo", code: "MBR", name: "Mount Bromo", landmark: "Mount Bromo", sanctuary_name: "Sunrise Caldera Lodge", hub: "Sunrise Caldera Lodge", vibe: "Golden sunrise over volcanic caldera", ambience: "Amber dawn skies above a vast sea of silver clouds and quiet highland ridges.", icon: "🌋", flag: "🌋", x: 49, y: 89, lat: -7.9425, lng: 112.9530, total_companions: 684, accent_hex: "#F97316" },
+    { id: "ha_long_bay", code: "HLB", name: "Ha Long Bay", landmark: "Ha Long Bay", sanctuary_name: "Emerald Karst Refuge", hub: "Emerald Karst Refuge", vibe: "Emerald waters & limestone karsts", ambience: "Still jade waters weaving quietly around towering mossy limestone pillars.", icon: "🏝️", flag: "🏝️", x: 45, y: 47, lat: 20.9101, lng: 107.1839, total_companions: 684, accent_hex: "#14B8A6" },
+    { id: "mayon_volcano", code: "MYV", name: "Mayon Volcano", landmark: "Mayon Volcano", sanctuary_name: "Twin-Peak Hearth", hub: "Twin-Peak Hearth", vibe: "Perfect volcanic cone above green plains", ambience: "Sweeping emerald meadows leading up to a graceful symmetrical peak.", icon: "🔥", flag: "🔥", x: 69, y: 64, lat: 13.2548, lng: 123.6861, total_companions: 684, accent_hex: "#EF4444" },
+    { id: "tonle_sap_lake", code: "TSL", name: "Tonle Sap Lake", landmark: "Tonle Sap Lake", sanctuary_name: "Mirror-Water Haven", hub: "Mirror-Water Haven", vibe: "Mirror-still inland lake", ambience: "Warm lotus-dotted reflections, floating timber decks, and peaceful sunsets.", icon: "🪷", flag: "🪷", x: 35, y: 60, lat: 12.8833, lng: 104.0667, total_companions: 684, accent_hex: "#8B5CF6" },
+    { id: "kuang_si_falls", code: "KSF", name: "Kuang Si Falls", landmark: "Kuang Si Falls", sanctuary_name: "Turquoise Falls Sanctuary", hub: "Turquoise Falls Sanctuary", vibe: "Tiered milky-turquoise jungle pools", ambience: "Sun-dappled limestone terraces cascading into cool turquoise forest pools.", icon: "💧", flag: "💧", x: 33, y: 45, lat: 19.7494, lng: 101.9918, total_companions: 684, accent_hex: "#06B6D4" },
+    { id: "li_river_karsts", code: "LRK", name: "Li River Karsts", landmark: "Li River Karsts", sanctuary_name: "Jade River Pavilion", hub: "Jade River Pavilion", vibe: "Jade river & painterly limestone peaks", ambience: "Bamboo rafts drifting slowly past misty ink-wash peaks and willow banks.", icon: "🏞️", flag: "🏞️", x: 49, y: 34, lat: 25.2736, lng: 110.2900, total_companions: 683, accent_hex: "#16A34A" },
+    { id: "hallasan_mountain", code: "HLM", name: "Hallasan Mountain", landmark: "Hallasan Mountain", sanctuary_name: "Meadow Breeze Shrine", hub: "Meadow Breeze Shrine", vibe: "Volcanic island peak & wildflowers", ambience: "Breezy hillside blooms, stone trail markers, and wide sunlit island skies.", icon: "🌼", flag: "🌼", x: 73, y: 30, lat: 33.3617, lng: 126.5292, total_companions: 683, accent_hex: "#6366F1" },
+    { id: "sun_moon_lake", code: "SML", name: "Sun Moon Lake", landmark: "Sun Moon Lake", sanctuary_name: "Crescent Basin Lodge", hub: "Crescent Basin Lodge", vibe: "Alpine sun-and-crescent basin", ambience: "Misty morning reflections, tea-scented breezes, and glowing lakeside lanterns.", icon: "🌙", flag: "🌙", x: 66, y: 44, lat: 23.8517, lng: 120.9159, total_companions: 683, accent_hex: "#F59E0B" },
+    { id: "victoria_harbour", code: "VHB", name: "Victoria Harbour", landmark: "Victoria Harbour", sanctuary_name: "Evening Glow Pavilion", hub: "Evening Glow Pavilion", vibe: "Mountain-and-water glowing harbor", ambience: "Lantern-lit harbor piers framed by lush peaks and gentle starry waves.", icon: "🏮", flag: "🏮", x: 56, y: 44, lat: 22.2908, lng: 114.1733, total_companions: 683, accent_hex: "#DC2626" },
   ];
+
+  const VALID_REGION_IDS = FALLBACK_COUNTRIES.map((c) => c.id);
 
   const FALLBACK_WISHING_CATEGORIES = [
     "Career",
@@ -475,19 +493,19 @@
   ];
 
   const FALLBACK_SUGGESTED_NAMES = [
-    { name: "Fuku", meaning: "Good fortune and everyday blessings (Japanese)" },
-    { name: "Oyen", meaning: "Beloved Malaysian nickname for sunny, fearless ginger companions" },
-    { name: "Mochi", meaning: "Sweet rice cake symbolizing warmth, coziness, and togetherness" },
-    { name: "Huat", meaning: "Hokkien & Malaysian cheerful wish for thriving prosperity" },
-    { name: "Kibo", meaning: "Hope and steady optimism for what comes next (Japanese)" },
+    { name: "Fuku", meaning: "Good fortune and cozy everyday blessings" },
+    { name: "Oyen", meaning: "Cheerful nickname for sunny, fearless ginger companions" },
+    { name: "Mochi", meaning: "Sweet rice cake evoking warmth, softness, and togetherness" },
+    { name: "Huat", meaning: "Joyful wish for thriving energy and bright beginnings" },
+    { name: "Kibo", meaning: "Hope and steady optimism for what comes next" },
     { name: "Sora", meaning: "Open sky, clear perspective, and fresh possibilities" },
     { name: "Hana", meaning: "Blossom; patient daily growth and simple joy" },
-    { name: "Yuki", meaning: "Snow or kindness; calm clarity and gentle poise" },
+    { name: "Yuki", meaning: "Snowlight and kindness; calm clarity and gentle poise" },
     { name: "Kuro", meaning: "Deep charcoal; classic endearing name for dark-coated pets" },
     { name: "Meko", meaning: "Playful, warm companion nickname with gentle charm" },
     { name: "Ren", meaning: "Lotus; calm resilience and focus on busy days" },
     { name: "Tora", meaning: "Tiger; upbeat courage, energy, and determination" },
-    { name: "Pip", meaning: "Small seed; humble starts that compound into big wins" },
+    { name: "Pip", meaning: "Small seed; humble starts that grow into big wins" },
     { name: "Clover", meaning: "Meadow leaf treasured for attentive curiosity and good timing" },
     { name: "Haru", meaning: "Springtime; renewal, curiosity, and fresh beginnings" },
     { name: "Koko", meaning: "Warmhearted; affectionate name evoking comfort at home" },
@@ -721,6 +739,321 @@
     return `#${String(Math.trunc(n)).padStart(4, "0")}`;
   }
 
+  // Build deterministic 8,888 catalog index mirroring backend/catalog.py 1-to-1
+  let _builtIndexKey = "";
+  let _combosById = new Map();
+  let _combosByTuple = new Map();
+  let _comboIdsBySpecies = new Map();
+  let _comboIdsByRegion = new Map();
+  let _comboIdsByRegionSpecies = new Map();
+
+  function _ensureCatalogIndex() {
+    const speciesList = getSpeciesList();
+    const colors = getColorsList();
+    const patterns = getPatternsList();
+    const accessories = getAccessoriesList();
+    const collars = getCollarColorsList();
+    const countries = getFortuneWorldCountries();
+    const sig = `${speciesList.length}:${colors.length}:${patterns.length}:${accessories.length}:${collars.length}:${countries.length}`;
+    if (_builtIndexKey === sig && _combosById.size === TOTAL_COMBINATIONS) {
+      return;
+    }
+
+    const byId = new Map();
+    const byTuple = new Map();
+    const bySpecies = new Map();
+    const byRegion = new Map();
+    const byRegionSpecies = new Map();
+    const countryById = new Map();
+    const regionIds = countries.map((c) => {
+      countryById.set(c.id, c);
+      byRegion.set(c.id, []);
+      return c.id;
+    });
+
+    const allRaw = [];
+    for (let p = 0; p < colors.length; p++) {
+      for (let s = 0; s < patterns.length; s++) {
+        for (let t = 0; t < accessories.length; t++) {
+          for (let c = 0; c < collars.length; c++) {
+            allRaw.push([colors[p], patterns[s], accessories[t], collars[c]]);
+          }
+        }
+      }
+    }
+
+    const rawPerSpecies = allRaw.length; // 800
+    const numSpecies = speciesList.length; // 12
+    const basePerSpecies = Math.floor(TOTAL_COMBINATIONS / numSpecies); // 740
+    const extraSpecies = TOTAL_COMBINATIONS % numSpecies; // 8
+
+    let serial = 1;
+    for (let spIdx = 0; spIdx < numSpecies; spIdx++) {
+      const sp = speciesList[spIdx];
+      const spId = sp.id || sp.key;
+      const spName = sp.name || sp.label;
+      const quota = basePerSpecies + (spIdx < extraSpecies ? 1 : 0);
+      const spIds = [];
+
+      for (let k = 0; k < quota; k++) {
+        const rawIdx = Math.floor((k * rawPerSpecies) / quota);
+        const [primary, secondary, tertiary, collar] = allRaw[rawIdx];
+        const appearanceCode = `${sp.code}-${primary.code}-${secondary.code}-${tertiary.code}-${collar.code}`;
+        const nativeRegion = regionIds[(serial - 1) % regionIds.length];
+        const regMeta = countryById.get(nativeRegion) || countries[0];
+
+        const record = {
+          species: spId,
+          tier: "standard",
+          trait_primary: primary.key,
+          trait_secondary: secondary.key,
+          trait_tertiary: tertiary.key,
+          collar_color: collar.key,
+          combo_id: serial,
+          catalog_serial: serial,
+          native_region: nativeRegion,
+          native_region_name: regMeta.name,
+          native_region_landmark: regMeta.landmark,
+          native_sanctuary_name: regMeta.sanctuary_name,
+          native_region_flag: regMeta.icon || regMeta.flag,
+          appearance_code: appearanceCode,
+          labels: {
+            species: spName,
+            tier: "1-of-1",
+            trait_primary: primary.label,
+            trait_secondary: secondary.label,
+            trait_tertiary: tertiary.label,
+            collar_color: collar.label,
+            native_region: `${regMeta.icon || regMeta.flag} ${regMeta.name} (${regMeta.sanctuary_name})`,
+            summary: `${primary.label} ${secondary.label} ${spName} with ${tertiary.label} (${collar.label} Band)`,
+          },
+          colors: {
+            primary_hex: primary.hex,
+            shadow_hex: primary.shadow_hex,
+            highlight_hex: primary.highlight_hex,
+            stroke_hex: primary.stroke_hex,
+            secondary_hex: secondary.hex,
+            tertiary_hex: tertiary.hex,
+            tertiary_accent_hex: tertiary.accent_hex,
+            collar_hex: collar.hex,
+            collar_accent_hex: collar.accent_hex,
+            species_accent_hex: sp.accent_hex,
+          },
+          species_info: {
+            id: spId,
+            name: spName,
+            active_period: sp.active_period,
+            region: sp.region,
+            origin: sp.origin,
+            lucky_story: sp.lucky_story,
+            modern_meaning: sp.modern_meaning,
+          },
+        };
+
+        byId.set(serial, record);
+        byTuple.set(`${spId}|${primary.key}|${secondary.key}|${tertiary.key}|${collar.key}`, record);
+        spIds.push(serial);
+        byRegion.get(nativeRegion).push(serial);
+        const rsKey = `${nativeRegion}|${spId}`;
+        if (!byRegionSpecies.has(rsKey)) byRegionSpecies.set(rsKey, []);
+        byRegionSpecies.get(rsKey).push(serial);
+        serial += 1;
+      }
+      bySpecies.set(spId, spIds);
+    }
+
+    _builtIndexKey = sig;
+    _combosById = byId;
+    _combosByTuple = byTuple;
+    _comboIdsBySpecies = bySpecies;
+    _comboIdsByRegion = byRegion;
+    _comboIdsByRegionSpecies = byRegionSpecies;
+  }
+
+  function getNativeRegionForSerial(serialNum) {
+    const n = Number(serialNum);
+    if (!Number.isInteger(n) || n < 1 || n > TOTAL_COMBINATIONS) {
+      return DEFAULT_REGION_ID;
+    }
+    const countries = getFortuneWorldCountries();
+    const regionIds = countries.length === 13 ? countries.map((c) => c.id) : VALID_REGION_IDS;
+    return regionIds[(n - 1) % regionIds.length];
+  }
+
+  function getRegionQuota(regionId) {
+    _ensureCatalogIndex();
+    const key = String(regionId || DEFAULT_REGION_ID).trim().toLowerCase();
+    const list = _comboIdsByRegion.get(key);
+    return list ? list.length : 684;
+  }
+
+  function getRegionSerials(regionId, speciesKey = null) {
+    _ensureCatalogIndex();
+    const regKey = String(regionId || DEFAULT_REGION_ID).trim().toLowerCase();
+    if (!speciesKey) {
+      return (_comboIdsByRegion.get(regKey) || []).slice();
+    }
+    const spKey = String(speciesKey).trim().toLowerCase();
+    return (_comboIdsByRegionSpecies.get(`${regKey}|${spKey}`) || []).slice();
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371.0;
+    const dPhi = toRad(lat2 - lat1);
+    const dLam = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dPhi / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLam / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+    return R * c;
+  }
+
+  function computeTravelQuote(
+    fromRegionId,
+    toRegionId,
+    homeRegionId = null,
+    returnOpts = {}
+  ) {
+    const src = getPlazaById(fromRegionId || DEFAULT_REGION_ID);
+    const dst = getPlazaById(toRegionId || DEFAULT_REGION_ID);
+    const normHome = homeRegionId ? String(homeRegionId).trim().toLowerCase() : "";
+
+    const rawWindowStart = returnOpts.homeReturnWindowStart || null;
+    const rawCount = Number(returnOpts.homeReturnCount || 0);
+    let windowExpired = true;
+    let resetsAt = null;
+    if (rawWindowStart) {
+      const startMs = Date.parse(rawWindowStart);
+      if (Number.isFinite(startMs)) {
+        const elapsedMs = Date.now() - startMs;
+        if (elapsedMs < 24 * 3600 * 1000) {
+          windowExpired = false;
+          resetsAt = new Date(startMs + 24 * 3600 * 1000).toISOString();
+        }
+      }
+    }
+    const activeReturns = windowExpired ? 0 : Math.max(0, rawCount);
+
+    if (src.id === dst.id) {
+      return {
+        from_region: src.id,
+        to_region: dst.id,
+        distance_km: 0,
+        base_fare: 0,
+        fare: 0,
+        is_homecoming: false,
+        already_here: true,
+        return_home_multiplier: 0,
+        return_home_tier_label: "",
+        active_home_returns_24h: activeReturns,
+        home_window_resets_at: resetsAt,
+      };
+    }
+
+    const distKm = Math.round(haversineKm(src.lat, src.lng, dst.lat, dst.lng));
+    const baseFare = Math.max(12, Math.min(88, Math.round(10 + distKm / 68)));
+    const isHomecoming = Boolean(normHome && dst.id === normHome);
+
+    let multiplier = 1.0;
+    let tierLabel = "";
+    let fare = baseFare;
+    if (isHomecoming) {
+      if (activeReturns === 0) {
+        multiplier = 0.0;
+        tierLabel = "FREE (1st return home in 24h)";
+        fare = 0;
+      } else if (activeReturns === 1) {
+        multiplier = 0.5;
+        tierLabel = "50% Fare (2nd return home in 24h)";
+        fare = Math.max(1, Math.round(baseFare * 0.5));
+      } else if (activeReturns === 2) {
+        multiplier = 0.8;
+        tierLabel = "80% Fare (3rd return home in 24h)";
+        fare = Math.max(1, Math.round(baseFare * 0.8));
+      } else {
+        multiplier = 1.0;
+        tierLabel = "Standard Fare (4th+ return home in 24h)";
+        fare = baseFare;
+      }
+    }
+
+    return {
+      from_region: src.id,
+      to_region: dst.id,
+      distance_km: distKm,
+      base_fare: baseFare,
+      fare,
+      is_homecoming: isHomecoming,
+      already_here: false,
+      return_home_multiplier: multiplier,
+      return_home_tier_label: tierLabel,
+      active_home_returns_24h: activeReturns,
+      home_window_resets_at: resetsAt,
+    };
+  }
+
+  function computeReleaseGratisCoins(level, affinity = 50) {
+    const lvl = Math.max(1, Math.min(MAX_PET_LEVEL, Number(level || 1)));
+    const bond = Math.max(0, Math.min(100, Number(affinity ?? 50)));
+    const levelBonus = Math.min(40, (lvl - 1) * 2);
+    const bondBonus = bond >= 80 ? 5 : 0;
+    return RELEASE_GRATIS_BASE_COINS + levelBonus + bondBonus;
+  }
+
+  function computeEffectiveLoveScore(storedLove, lastInteractionIso) {
+    const base = Math.max(0, Math.min(MAX_LOVE_SCORE, Number(storedLove ?? DEFAULT_LOVE_SCORE)));
+    if (!lastInteractionIso) return Number(base.toFixed(2));
+    const ms = Date.parse(lastInteractionIso);
+    if (!Number.isFinite(ms)) return Number(base.toFixed(2));
+    const elapsedHours = Math.max(0, (Date.now() - ms) / 3600000);
+    if (elapsedHours <= 24) return Number(base.toFixed(2));
+    const decayed = Math.max(0, base - ((elapsedHours - 24) / 24) * 0.25);
+    return Number(decayed.toFixed(2));
+  }
+
+  function computeLoveXpMultiplier(loveScore) {
+    const whole = Math.max(0, Math.min(Math.trunc(MAX_LOVE_SCORE), Math.floor(Number(loveScore || 0))));
+    return Number((1 + whole * LOVE_XP_BONUS_PER_HEART).toFixed(2));
+  }
+
+  function suggestRegionFromBrowserLocale() {
+    try {
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
+      const cityRules = [
+        ["kuala_lumpur", "titiwangsa_range"],
+        ["kuching", "titiwangsa_range"],
+        ["tokyo", "mount_fuji"],
+        ["bangkok", "doi_inthanon"],
+        ["jakarta", "mount_bromo"],
+        ["makassar", "mount_bromo"],
+        ["jayapura", "mount_bromo"],
+        ["ho_chi_minh", "ha_long_bay"],
+        ["saigon", "ha_long_bay"],
+        ["hanoi", "ha_long_bay"],
+        ["manila", "mayon_volcano"],
+        ["phnom_penh", "tonle_sap_lake"],
+        ["vientiane", "kuang_si_falls"],
+        ["shanghai", "li_river_karsts"],
+        ["chongqing", "li_river_karsts"],
+        ["harbin", "li_river_karsts"],
+        ["seoul", "hallasan_mountain"],
+        ["taipei", "sun_moon_lake"],
+        ["macau", "victoria_harbour"],
+      ];
+      for (const [cityNeedle, landmarkId] of cityRules) {
+        if (tz.includes(cityNeedle)) return landmarkId;
+      }
+      const offsetMins = -new Date().getTimezoneOffset();
+      if (offsetMins === 540) return "mount_fuji";
+      if (offsetMins === 420) return "doi_inthanon";
+      if (offsetMins === 480) return "marina_bay";
+    } catch (_) {
+      // Fall back cleanly below.
+    }
+    return DEFAULT_REGION_ID;
+  }
+
   function resolveAppearance(
     speciesKey,
     primaryKey,
@@ -728,129 +1061,63 @@
     tertiaryKey,
     collarKey = DEFAULT_COLLAR_COLOR
   ) {
-    const sp = getSpeciesList().find(
-      (item) => (item.id || item.key) === String(speciesKey || "").trim().toLowerCase()
-    );
-    if (!sp) return null;
+    _ensureCatalogIndex();
+    const spKey = String(speciesKey || "").trim().toLowerCase();
+    const pKey = String(primaryKey || "").trim().toLowerCase();
+    const sKey = String(secondaryKey || "").trim().toLowerCase();
+    const tKey = String(tertiaryKey || "").trim().toLowerCase();
+    const cKey = String(collarKey || DEFAULT_COLLAR_COLOR).trim().toLowerCase();
 
-    const colors = getColorsList();
-    const patterns = getPatternsList();
-    const accessories = getAccessoriesList();
-    const collars = getCollarColorsList();
+    const exact = _combosByTuple.get(`${spKey}|${pKey}|${sKey}|${tKey}|${cKey}`);
+    if (exact) return { ...exact };
 
-    const pIdx = colors.findIndex((item) => item.key === String(primaryKey || "").trim().toLowerCase());
-    const sIdx = patterns.findIndex((item) => item.key === String(secondaryKey || "").trim().toLowerCase());
-    const tIdx = accessories.findIndex((item) => item.key === String(tertiaryKey || "").trim().toLowerCase());
-    const cIdx = collars.findIndex((item) => item.key === String(collarKey || DEFAULT_COLLAR_COLOR).trim().toLowerCase());
+    const spIds = _comboIdsBySpecies.get(spKey);
+    if (!spIds || !spIds.length) return null;
 
-    if (pIdx < 0 || sIdx < 0 || tIdx < 0 || cIdx < 0) return null;
-
-    const primary = colors[pIdx];
-    const secondary = patterns[sIdx];
-    const tertiary = accessories[tIdx];
-    const collar = collars[cIdx];
-
-    const sLen = patterns.length;
-    const tLen = accessories.length;
-    const cLen = collars.length;
-
-    const comboId =
-      sp.combo_id_start +
-      pIdx * (sLen * tLen * cLen) +
-      sIdx * (tLen * cLen) +
-      tIdx * cLen +
-      cIdx;
-
-    const spName = sp.name || sp.label;
-    const appearanceCode = `${sp.code}-${primary.code}-${secondary.code}-${tertiary.code}-${collar.code}`;
-
-    return {
-      species: sp.id || sp.key,
-      tier: "standard",
-      trait_primary: primary.key,
-      trait_secondary: secondary.key,
-      trait_tertiary: tertiary.key,
-      collar_color: collar.key,
-      combo_id: comboId,
-      appearance_code: appearanceCode,
-      labels: {
-        species: spName,
-        tier: "Realistic",
-        trait_primary: primary.label,
-        trait_secondary: secondary.label,
-        trait_tertiary: tertiary.label,
-        collar_color: collar.label,
-        summary: `${primary.label} ${secondary.label} ${spName} with ${tertiary.label} (${collar.label} Band)`,
-      },
-      colors: {
-        primary_hex: primary.hex,
-        shadow_hex: primary.shadow_hex,
-        highlight_hex: primary.highlight_hex,
-        stroke_hex: primary.stroke_hex,
-        secondary_hex: secondary.hex,
-        tertiary_hex: tertiary.hex,
-        tertiary_accent_hex: tertiary.accent_hex,
-        collar_hex: collar.hex,
-        collar_accent_hex: collar.accent_hex,
-        species_accent_hex: sp.accent_hex,
-      },
-      species_info: {
-        id: sp.id || sp.key,
-        name: spName,
-        active_period: sp.active_period,
-        region: sp.region,
-        origin: sp.origin,
-        lucky_story: sp.lucky_story,
-        modern_meaning: sp.modern_meaning,
-      },
-    };
+    let bestRec = null;
+    let bestScore = -1;
+    for (let i = 0; i < spIds.length; i++) {
+      const rec = _combosById.get(spIds[i]);
+      const score =
+        (rec.trait_primary === pKey ? 8 : 0) +
+        (rec.trait_secondary === sKey ? 4 : 0) +
+        (rec.trait_tertiary === tKey ? 2 : 0) +
+        (rec.collar_color === cKey ? 1 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestRec = rec;
+      }
+    }
+    return bestRec ? { ...bestRec } : null;
   }
 
   function resolveByComboId(comboId) {
+    _ensureCatalogIndex();
     const id = Number(comboId);
     if (!Number.isInteger(id) || id < 1 || id > TOTAL_COMBINATIONS) {
       return null;
     }
-
-    const sp = getSpeciesList().find((item) => id >= item.combo_id_start && id <= item.combo_id_end);
-    if (!sp) return null;
-
-    const colors = getColorsList();
-    const patterns = getPatternsList();
-    const accessories = getAccessoriesList();
-    const collars = getCollarColorsList();
-
-    const sLen = patterns.length;
-    const tLen = accessories.length;
-    const cLen = collars.length;
-
-    const offset = id - sp.combo_id_start;
-    const pIdx = Math.floor(offset / (sLen * tLen * cLen));
-    const rem1 = offset % (sLen * tLen * cLen);
-    const sIdx = Math.floor(rem1 / (tLen * cLen));
-    const rem2 = rem1 % (tLen * cLen);
-    const tIdx = Math.floor(rem2 / cLen);
-    const cIdx = rem2 % cLen;
-
-    return resolveAppearance(
-      sp.id || sp.key,
-      colors[pIdx].key,
-      patterns[sIdx].key,
-      accessories[tIdx].key,
-      collars[cIdx].key
-    );
+    const found = _combosById.get(id);
+    return found ? { ...found } : null;
   }
 
   function randomAppearance(options) {
+    _ensureCatalogIndex();
     const opts = options || {};
+    if (opts.regionId) {
+      const pool = getRegionSerials(opts.regionId, opts.species || null);
+      if (pool.length) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        return resolveByComboId(picked);
+      }
+    }
     if (opts.species) {
-      const sp = getSpeciesList().find(
-        (item) => (item.id || item.key) === String(opts.species).trim().toLowerCase()
-      );
-      if (!sp) return resolveByComboId(1);
-      const span = sp.combo_id_end - sp.combo_id_start + 1;
-      const picked = sp.combo_id_start + Math.floor(Math.random() * span);
-      return resolveByComboId(picked);
+      const spIds = _comboIdsBySpecies.get(String(opts.species).trim().toLowerCase());
+      if (spIds && spIds.length) {
+        const picked = spIds[Math.floor(Math.random() * spIds.length)];
+        return resolveByComboId(picked);
+      }
+      return resolveByComboId(1);
     }
     const randomId = 1 + Math.floor(Math.random() * TOTAL_COMBINATIONS);
     return resolveByComboId(randomId);
@@ -957,8 +1224,17 @@
     MAX_PET_LEVEL,
     MAX_TRAIT_LEVEL,
     TRAIT_XP_PER_LEVEL,
+    MAX_OWNED_PETS,
+    ADOPTION_COOLDOWN_DAYS,
+    MAX_LOVE_SCORE,
+    DEFAULT_LOVE_SCORE,
+    LOVE_XP_BONUS_PER_HEART,
+    GIFT_EXPIRY_HOURS,
+    BONUS_DROP_BATCH_SIZE,
     DEFAULT_COLLAR_COLOR,
+    DEFAULT_REGION_ID,
     MIN_WISHING_BOWL_COINS,
+    RELEASE_GRATIS_BASE_COINS,
     loadCatalog,
     getCatalog,
     isLoadedFromApi,
@@ -981,6 +1257,15 @@
     getSuggestedNames,
     getDefaultTraitsForSpecies,
     formatComboId,
+    getNativeRegionForSerial,
+    getRegionQuota,
+    getRegionSerials,
+    haversineKm,
+    computeTravelQuote,
+    computeReleaseGratisCoins,
+    computeEffectiveLoveScore,
+    computeLoveXpMultiplier,
+    suggestRegionFromBrowserLocale,
     resolveAppearance,
     resolveByComboId,
     randomAppearance,

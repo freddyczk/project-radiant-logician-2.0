@@ -42,28 +42,50 @@ from backend.auth import (
     update_user_password,
 )
 from backend.catalog import (
+    ADOPTION_COOLDOWN_DAYS,
+    BONUS_DROP_BATCH_SIZE,
     DEFAULT_COLLAR_COLOR,
+    DEFAULT_LOVE_SCORE,
+    DEFAULT_REGION_ID,
     FORTUNE_WORLD_COUNTRIES,
+    GIFT_EXPIRY_HOURS,
+    MAX_LOVE_SCORE,
+    MAX_OWNED_PETS,
     MAX_PET_LEVEL,
     MAX_TRAIT_LEVEL,
     MIN_WISHING_BOWL_COINS,
+    SPECIES_CATALOG,
+    STOCK_ALERT_RATIO,
     TOTAL_COMBINATIONS,
     TRAIT_XP_PER_LEVEL,
+    VALID_PLAZA_IDS,
     apply_trait_xp,
     build_trait_progress,
+    compute_care_love_gain,
+    compute_checkin_love_gain,
+    compute_effective_love_score,
+    compute_love_xp_multiplier,
     compute_pet_age_info,
     compute_pet_friend_match,
+    compute_release_gratis_coins,
+    compute_travel_quote,
     get_catalog_summary,
+    get_native_region_for_serial,
     get_plaza_info,
+    get_region_quota,
+    get_region_serials,
     get_species_info,
     list_all_combinations,
     normalize_trait_name,
     normalize_traits_levels,
     normalize_traits_xp,
     resolve_by_combo_id,
+    resolve_by_serial,
     roll_wishing_bowl_adoption,
+    roll_wishing_bowl_adoption_in_region,
     sanitize_avatar_config,
     sanitize_networking_profile,
+    sanitize_region_id,
     validate_and_resolve_appearance,
 )
 from backend.config import (
@@ -78,6 +100,7 @@ from backend.db import (
     check_v2_2_phase2_schema,
     check_v2_2_phase4_schema,
     check_v2_2_schema,
+    check_v2_3_schema,
     fetch_all_dicts,
     fetch_one_dict,
     get_db,
@@ -95,6 +118,7 @@ from backend.schemas import (
     BoardPostCreateRequest,
     BoardReportCreateRequest,
     ChatRequest,
+    CompanionGiftCreateRequest,
     FactCreateRequest,
     FactUpdateRequest,
     ForgotPasswordRequest,
@@ -103,8 +127,10 @@ from backend.schemas import (
     PetUpdateRequest,
     PlazaMessageCreateRequest,
     ProfileUpdateRequest,
+    SetHomeRegionRequest,
     SignupRequest,
     UpdatePasswordRequest,
+    WorldTravelRequest,
 )
 
 logging.basicConfig(
@@ -115,10 +141,10 @@ logger = logging.getLogger("tama_neko_v2")
 
 app = FastAPI(
     title="Tama-Neko 2: Kounkaie API",
-    version="2.2.0",
+    version="2.3.1",
     description=(
-        "Tama-Neko 2: Kounkaie — Cozy virtual companion sanctuary, Wishing Bowl adoption, "
-        "Lucky Coins, daily fortunes, and Fortune World plazas."
+        "Tama-Neko 2: Kounkaie — 8,888 unique 1-of-1 companions across 13 Landmark Sanctuaries, "
+        "Love Meter (0-8 hearts), 24-hour rolling travel economy, companion gifting, and Fortune World."
     ),
 )
 
@@ -284,8 +310,416 @@ def build_care_status(pet: dict[str, Any], now_utc: datetime | None = None) -> d
     }
 
 
-def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
-    """Attach catalog labels/colors/lore, 5-stage aging, 8 traits, GMT+8 odds, and cooldowns."""
+def _resolve_gifts_table(cur: psycopg.Cursor[Any]) -> str | None:
+    """Return 'public.companion_gifts' (v2.3.1) or legacy 'public.v2_companion_gifts' if present."""
+    cur.execute(
+        """
+        SELECT
+            to_regclass('public.companion_gifts') IS NOT NULL AS has_new,
+            to_regclass('public.v2_companion_gifts') IS NOT NULL AS has_old
+        """
+    )
+    row = fetch_one_dict(cur) or {}
+    if row.get("has_new"):
+        return "public.companion_gifts"
+    if row.get("has_old"):
+        return "public.v2_companion_gifts"
+    return None
+
+
+def _expire_stale_gifts(cur: psycopg.Cursor[Any]) -> int:
+    """Auto-expire any pending gifts past their 48-hour expiry window so companions return to sender."""
+    table = _resolve_gifts_table(cur)
+    if table != "public.companion_gifts":
+        return 0
+    cur.execute(
+        """
+        UPDATE public.companion_gifts
+        SET status = 'expired', resolved_at = now()
+        WHERE status = 'pending' AND expires_at <= now()
+        """
+    )
+    return cur.rowcount
+
+
+def _get_pending_gift_pet_ids(cur: psycopg.Cursor[Any], owner_id: str) -> set[int]:
+    """Return the set of pet IDs owned by `owner_id` currently locked in an active pending gift."""
+    table = _resolve_gifts_table(cur)
+    if not table:
+        return set()
+    _expire_stale_gifts(cur)
+    cur.execute(
+        f"""
+        SELECT pet_id
+        FROM {table}
+        WHERE sender_id = %s AND status = 'pending'
+        """,
+        (owner_id,),
+    )
+    return {int(row["pet_id"]) for row in fetch_all_dicts(cur)}
+
+
+def _has_v2_3_pet_columns(cur: psycopg.Cursor[Any]) -> bool:
+    """Check whether `v2_pets` has the `catalog_serial` and `native_region` columns."""
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'v2_pets'
+          AND column_name IN ('catalog_serial', 'native_region')
+        """
+    )
+    row = fetch_one_dict(cur)
+    return bool(row and int(row.get("cnt") or 0) == 2)
+
+
+def _has_v2_3_1_love_columns(cur: psycopg.Cursor[Any]) -> bool:
+    """Check whether `v2_pets` has `is_main_pet`, `love_score`, and `last_interaction_at`."""
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'v2_pets'
+          AND column_name IN ('is_main_pet', 'love_score', 'last_interaction_at')
+        """
+    )
+    row = fetch_one_dict(cur)
+    return bool(row and int(row.get("cnt") or 0) == 3)
+
+
+def _has_v2_3_profile_columns(cur: psycopg.Cursor[Any]) -> bool:
+    """Check whether `v2_profiles` has home_region/current_region columns."""
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'v2_profiles'
+          AND column_name IN ('home_region', 'current_region', 'home_region_locked')
+        """
+    )
+    row = fetch_one_dict(cur)
+    return bool(row and int(row.get("cnt") or 0) == 3)
+
+
+def _has_v2_3_1_profile_columns(cur: psycopg.Cursor[Any]) -> bool:
+    """Check whether `v2_profiles` has `last_adoption_at`, `home_return_count`, `home_return_window_start`."""
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'v2_profiles'
+          AND column_name IN ('last_adoption_at', 'home_return_count', 'home_return_window_start')
+        """
+    )
+    row = fetch_one_dict(cur)
+    return bool(row and int(row.get("cnt") or 0) == 3)
+
+
+def _format_cooldown_duration(seconds: int) -> str:
+    """Format remaining seconds cleanly into days/hours/minutes (e.g., '5d 12h')."""
+    secs = max(0, int(seconds))
+    days, rem = divmod(secs, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins = max(1, int(math.ceil(rem / 60.0))) if days == 0 and hours == 0 else rem // 60
+    if days > 0:
+        return f"{days}d {hours}h"
+    if hours > 0:
+        return f"{hours}h {mins}m"
+    return f"{mins}m"
+
+
+def _ensure_owner_has_main_pet(cur: psycopg.Cursor[Any], owner_id: str) -> int | None:
+    """Ensure `owner_id` has a Main Pet; auto-promotes highest-Love companion if missing."""
+    if not _has_v2_3_1_love_columns(cur):
+        return None
+    cur.execute(
+        "SELECT id FROM public.v2_pets WHERE owner_id = %s AND is_main_pet = TRUE LIMIT 1",
+        (owner_id,),
+    )
+    existing = fetch_one_dict(cur)
+    if existing is not None:
+        return int(existing["id"])
+
+    cur.execute(
+        """
+        SELECT id, love_score, last_interaction_at, adopted_at, created_at
+        FROM public.v2_pets
+        WHERE owner_id = %s
+        """,
+        (owner_id,),
+    )
+    candidates = fetch_all_dicts(cur)
+    if not candidates:
+        return None
+
+    utc_now = datetime.now(timezone.utc)
+    best = max(
+        candidates,
+        key=lambda r: (
+            compute_effective_love_score(r.get("love_score"), r.get("last_interaction_at"), utc_now),
+            -int(r["id"]),
+        ),
+    )
+    best_id = int(best["id"])
+    cur.execute(
+        "UPDATE public.v2_pets SET is_main_pet = TRUE WHERE id = %s AND owner_id = %s",
+        (best_id, owner_id),
+    )
+    return best_id
+
+
+def _check_and_log_region_stock_alert(
+    cur: psycopg.Cursor[Any],
+    region_id: str,
+    remaining_count: int,
+    total_pool: int,
+) -> None:
+    """Log an open developer alert in `public.region_stock_alerts` when a landmark drops below 10% or hits 0."""
+    cur.execute("SELECT to_regclass('public.region_stock_alerts') IS NOT NULL AS exists")
+    if not bool((fetch_one_dict(cur) or {}).get("exists")):
+        return
+
+    threshold_type: str | None = None
+    if remaining_count <= 0:
+        threshold_type = "sold_out"
+    elif remaining_count < math.ceil(total_pool * STOCK_ALERT_RATIO):
+        threshold_type = "low_10pct"
+
+    if threshold_type is None:
+        return
+
+    plaza = get_plaza_info(region_id)
+    cur.execute(
+        """
+        SELECT id FROM public.region_stock_alerts
+        WHERE region_id = %s AND threshold_type = %s AND status = 'open'
+        LIMIT 1
+        """,
+        (plaza["id"], threshold_type),
+    )
+    if cur.fetchone() is not None:
+        cur.execute(
+            """
+            UPDATE public.region_stock_alerts
+            SET remaining_count = %s
+            WHERE region_id = %s AND threshold_type = %s AND status = 'open'
+            """,
+            (max(0, int(remaining_count)), plaza["id"], threshold_type),
+        )
+        return
+
+    cur.execute(
+        """
+        INSERT INTO public.region_stock_alerts (
+            region_id, sanctuary_name, remaining_count, threshold_type, status
+        )
+        VALUES (%s, %s, %s, %s, 'open')
+        """,
+        (plaza["id"], plaza["sanctuary_name"], max(0, int(remaining_count)), threshold_type),
+    )
+
+
+def evaluate_adoption_eligibility(
+    cur: psycopg.Cursor[Any],
+    owner_id: str,
+    profile_row: dict[str, Any] | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, Any]:
+    """Check 8-pet cap, 8-day cooldown & Main Pet Love Gate (>= N hearts for 2nd..8th pet).
+
+    Note: 1st companion has NO cooldown and NO Love gate. Never revokes existing pets if Love drops later.
+    """
+    utc_now = now_utc or datetime.now(timezone.utc)
+    cur.execute(
+        "SELECT * FROM public.v2_pets WHERE owner_id = %s ORDER BY created_at ASC, id ASC",
+        (owner_id,),
+    )
+    owned_pets = fetch_all_dicts(cur)
+    owned_count = len(owned_pets)
+    next_slot = owned_count + 1
+
+    # Locate Main Pet (prefer is_main_pet=True, else oldest owned pet)
+    main_pet = next((p for p in owned_pets if bool(p.get("is_main_pet"))), None)
+    if main_pet is None and owned_pets:
+        main_pet = owned_pets[0]
+
+    main_pet_love = (
+        compute_effective_love_score(
+            main_pet.get("love_score"),
+            main_pet.get("last_interaction_at") or main_pet.get("updated_at"),
+            utc_now,
+        )
+        if main_pet is not None
+        else 0.0
+    )
+
+    result: dict[str, Any] = {
+        "owned_count": owned_count,
+        "max_pets": MAX_OWNED_PETS,
+        "next_slot": min(MAX_OWNED_PETS, next_slot),
+        "at_cap": owned_count >= MAX_OWNED_PETS,
+        "cooldown_days": ADOPTION_COOLDOWN_DAYS,
+        "cooldown_remaining_seconds": 0,
+        "cooldown_remaining_label": "",
+        "cooldown_ready": True,
+        "required_love_hearts": 0 if owned_count == 0 else min(MAX_OWNED_PETS, next_slot),
+        "main_pet_id": int(main_pet["id"]) if main_pet else None,
+        "main_pet_name": str(main_pet["name"]) if main_pet else None,
+        "main_pet_love": main_pet_love,
+        "love_ready": True,
+        "can_adopt": True,
+        "blocking_reasons": [],
+    }
+
+    if owned_count >= MAX_OWNED_PETS:
+        result["can_adopt"] = False
+        result["blocking_reasons"].append(
+            f"Your sanctuary is full ({owned_count}/{MAX_OWNED_PETS} companions). "
+            f"Entrust a companion to their local Sanctuary before welcoming a new friend."
+        )
+        return result
+
+    # First companion: open immediately with zero cooldown or Love gate!
+    if owned_count == 0:
+        return result
+
+    # 2nd through 8th companion: check BOTH 8-day cooldown AND Main Pet Love >= N
+    last_adopt_raw = (profile_row or {}).get("last_adoption_at")
+    if last_adopt_raw is None and owned_pets:
+        dated = [
+            _as_utc(p.get("adopted_at") or p.get("created_at"))
+            for p in owned_pets
+            if (p.get("adopted_at") or p.get("created_at")) is not None
+        ]
+        dated_clean = [d for d in dated if d is not None]
+        if dated_clean:
+            last_adopt_raw = max(dated_clean)
+
+    last_adopt_dt = _as_utc(last_adopt_raw) if isinstance(last_adopt_raw, datetime) else None
+    if last_adopt_dt is not None:
+        unlock_at = last_adopt_dt + timedelta(days=ADOPTION_COOLDOWN_DAYS)
+        if unlock_at > utc_now:
+            rem_sec = max(1, int(math.ceil((unlock_at - utc_now).total_seconds())))
+            rem_label = _format_cooldown_duration(rem_sec)
+            result["cooldown_ready"] = False
+            result["cooldown_remaining_seconds"] = rem_sec
+            result["cooldown_remaining_label"] = rem_label
+            result["blocking_reasons"].append(
+                f"8-day adoption cooldown active ({rem_label} remaining before welcoming companion #{next_slot})."
+            )
+
+    required_hearts = next_slot
+    if main_pet_love < float(required_hearts):
+        result["love_ready"] = False
+        mp_name = result["main_pet_name"] or "your Main Pet"
+        result["blocking_reasons"].append(
+            f"Main Pet ({mp_name}) needs at least {required_hearts} ❤️ Love Hearts to welcome companion #{next_slot} "
+            f"(currently {main_pet_love:.1f} / 8.0 ❤️)."
+        )
+
+    result["can_adopt"] = result["cooldown_ready"] and result["love_ready"]
+    return result
+
+
+def _compute_region_pool_stats(
+    cur: psycopg.Cursor[Any],
+    current_region: str,
+    home_region: Optional[str] = None,
+    *,
+    home_return_count: int = 0,
+    home_return_window_start: datetime | str | None = None,
+) -> list[dict[str, Any]]:
+    """Return live 8,888 pool counts, per-species availability & 24h rolling travel fares for all 13 landmarks."""
+    owned_by_region: dict[str, int] = {rid: 0 for rid in VALID_PLAZA_IDS}
+    owned_by_region_species: dict[tuple[str, str], int] = {}
+
+    if _has_v2_3_pet_columns(cur):
+        cur.execute(
+            """
+            SELECT native_region, species, COUNT(*) AS cnt
+            FROM public.v2_pets
+            GROUP BY native_region, species
+            """
+        )
+        for row in fetch_all_dicts(cur):
+            reg = sanitize_region_id(row.get("native_region"), default="")
+            sp = str(row.get("species") or "").strip().lower()
+            cnt = int(row.get("cnt") or 0)
+            if reg in owned_by_region:
+                owned_by_region[reg] += cnt
+                owned_by_region_species[(reg, sp)] = owned_by_region_species.get((reg, sp), 0) + cnt
+    else:
+        cur.execute("SELECT combo_id, species FROM public.v2_pets")
+        for row in fetch_all_dicts(cur):
+            cid = max(1, int(row.get("combo_id") or 1))
+            reg = get_native_region_for_serial(cid)
+            sp = str(row.get("species") or "").strip().lower()
+            owned_by_region[reg] = owned_by_region.get(reg, 0) + 1
+            owned_by_region_species[(reg, sp)] = owned_by_region_species.get((reg, sp), 0) + 1
+
+    # Add any future +88 Bonus Drops registered per landmark
+    bonus_by_region: dict[str, int] = {}
+    cur.execute("SELECT to_regclass('public.v2_region_bonus_drops') IS NOT NULL AS exists")
+    if bool((fetch_one_dict(cur) or {}).get("exists")):
+        cur.execute(
+            "SELECT region_id, COALESCE(SUM(bonus_count), 0) AS total_bonus "
+            "FROM public.v2_region_bonus_drops GROUP BY region_id"
+        )
+        for row in fetch_all_dicts(cur):
+            bonus_by_region[str(row["region_id"])] = int(row["total_bonus"] or 0)
+
+    regions_out: list[dict[str, Any]] = []
+    for entry in FORTUNE_WORLD_COUNTRIES:
+        rid = entry["id"]
+        total_pool = get_region_quota(rid) + bonus_by_region.get(rid, 0)
+        owned_cnt = min(total_pool, owned_by_region.get(rid, 0))
+        available_cnt = max(0, total_pool - owned_cnt)
+
+        species_avail: dict[str, dict[str, int]] = {}
+        for sp in SPECIES_CATALOG:
+            sp_id = sp["id"]
+            sp_total = len(get_region_serials(rid, sp_id))
+            sp_owned = min(sp_total, owned_by_region_species.get((rid, sp_id), 0))
+            species_avail[sp_id] = {
+                "total": sp_total,
+                "owned": sp_owned,
+                "available": max(0, sp_total - sp_owned),
+            }
+
+        quote = compute_travel_quote(
+            current_region,
+            rid,
+            home_region,
+            home_return_count=home_return_count,
+            home_return_window_start=home_return_window_start,
+        )
+        regions_out.append(
+            {
+                **entry,
+                "total_companions": total_pool,
+                "owned_count": owned_cnt,
+                "available_count": available_cnt,
+                "sold_out": available_cnt == 0,
+                "low_stock": available_cnt < math.ceil(total_pool * STOCK_ALERT_RATIO),
+                "available_by_species": species_avail,
+                "travel_quote": quote,
+                "is_current_region": rid == current_region,
+                "is_home_region": bool(home_region and rid == home_region),
+            }
+        )
+    return regions_out
+
+
+def enrich_pet_row(
+    pet: dict[str, Any],
+    *,
+    pending_gift_pet_ids: set[int] | None = None,
+) -> dict[str, Any]:
+    """Attach 1-of-1 serial/landmark Sanctuary metadata, Love Meter, natural aging, 8 traits, and odds."""
     enriched = dict(pet)
     collar = str(enriched.get("collar_color") or DEFAULT_COLLAR_COLOR)
     enriched["collar_color"] = collar
@@ -299,6 +733,41 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
     enriched["gender"] = "male" if raw_gender == "male" else "female"
     primary_trait = normalize_trait_name(enriched.get("primary_trait"))
     enriched["primary_trait"] = primary_trait
+
+    # Love Meter (0.0..8.0 hearts) + XP multiplier (+5% per whole heart) + Main Pet flag
+    effective_love = compute_effective_love_score(
+        enriched.get("love_score"),
+        enriched.get("last_interaction_at") or enriched.get("updated_at"),
+    )
+    whole_hearts = max(0, min(int(MAX_LOVE_SCORE), int(math.floor(effective_love))))
+    love_mult = compute_love_xp_multiplier(effective_love)
+    enriched["love_score"] = effective_love
+    enriched["love_hearts"] = whole_hearts
+    enriched["max_love_score"] = MAX_LOVE_SCORE
+    enriched["love_xp_multiplier"] = love_mult
+    enriched["love_xp_bonus_pct"] = int(round((love_mult - 1.0) * 100))
+    enriched["is_main_pet"] = bool(enriched.get("is_main_pet", False))
+
+    raw_serial = int(enriched.get("catalog_serial") or enriched.get("combo_id") or 1)
+    catalog_serial = max(1, raw_serial)
+    native_region = get_native_region_for_serial(catalog_serial)
+    native_region_info = get_plaza_info(native_region)
+    enriched["catalog_serial"] = catalog_serial
+    enriched["combo_id"] = catalog_serial
+    enriched["native_region"] = native_region
+    enriched["native_region_info"] = {
+        "id": native_region_info["id"],
+        "name": native_region_info["name"],
+        "landmark": native_region_info["landmark"],
+        "sanctuary_name": native_region_info["sanctuary_name"],
+        "icon": native_region_info["icon"],
+        "flag": native_region_info["icon"],
+    }
+    enriched["release_gratis_coins"] = compute_release_gratis_coins(level, affinity)
+    pet_id_val = enriched.get("id")
+    enriched["has_pending_gift"] = bool(
+        pending_gift_pet_ids is not None and pet_id_val is not None and int(pet_id_val) in pending_gift_pet_ids
+    )
 
     traits_levels = normalize_traits_levels(enriched.get("traits_json"))
     traits_xp = normalize_traits_xp(enriched.get("trait_xp_json"))
@@ -331,7 +800,6 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
         enriched["colors"] = appearance["colors"]
         enriched["species_info"] = appearance["species_info"]
     else:
-        # Preserve legacy v2.1 pets (e.g. dove / hamster) cleanly without remapping species
         try:
             sp_meta = get_species_info(species_key)
         except ValueError:
@@ -340,19 +808,20 @@ def enrich_pet_row(pet: dict[str, Any]) -> dict[str, Any]:
             "id": sp_meta["id"],
             "name": sp_meta["name"],
             "active_period": sp_meta.get("active_period", "day"),
-            "region": sp_meta.get("region", "Legacy Sanctuary Companion"),
+            "region": sp_meta.get("region", "Marina Bay"),
             "origin": sp_meta.get("origin", ""),
             "lucky_story": sp_meta.get("lucky_story", ""),
             "modern_meaning": sp_meta.get("modern_meaning", ""),
         }
         enriched["labels"] = {
             "species": sp_meta["name"],
-            "tier": "Legacy",
+            "tier": "1-of-1",
             "trait_primary": str(enriched.get("trait_primary", "ivory_cream")),
             "trait_secondary": str(enriched.get("trait_secondary", "solid")),
             "trait_tertiary": str(enriched.get("trait_tertiary", "gold_bell")),
             "collar_color": collar,
-            "summary": f"{sp_meta['name']} (Legacy Sanctuary Companion)",
+            "native_region": f"{native_region_info['icon']} {native_region_info['name']} ({native_region_info['sanctuary_name']})",
+            "summary": f"{sp_meta['name']} (Classic Companion)",
         }
 
     odds = compute_insight_probability(
@@ -465,6 +934,21 @@ def _format_profile_response(profile: dict[str, Any]) -> dict[str, Any]:
     sanitized_profile["networking_profile"] = sanitize_networking_profile(
         profile.get("networking_profile")
     )
+    raw_home = profile.get("home_region")
+    home_region = sanitize_region_id(raw_home, default="") if raw_home else None
+    current_region = sanitize_region_id(
+        profile.get("current_region"),
+        default=(home_region or DEFAULT_REGION_ID),
+    )
+    home_locked = bool(profile.get("home_region_locked")) if "home_region_locked" in profile else bool(home_region)
+    sanitized_profile["home_region"] = home_region
+    sanitized_profile["current_region"] = current_region
+    sanitized_profile["home_region_locked"] = home_locked
+    sanitized_profile["current_region_info"] = get_plaza_info(current_region)
+    sanitized_profile["home_region_info"] = get_plaza_info(home_region) if home_region else None
+    sanitized_profile["home_return_count"] = int(profile.get("home_return_count") or 0)
+    sanitized_profile["home_return_window_start"] = profile.get("home_return_window_start")
+    sanitized_profile["last_adoption_at"] = profile.get("last_adoption_at")
 
     return {
         "profile": sanitized_profile,
@@ -488,12 +972,14 @@ def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "app": "Tama-Neko 2: Kounkaie",
-        "version": "2.2.0",
+        "version": "2.3.1",
         "db_connected": db_ok,
         "schema_v2_1_ready": check_v2_1_schema() if db_ok else False,
         "schema_v2_2_ready": check_v2_2_schema() if db_ok else False,
         "schema_v2_2_phase2_ready": check_v2_2_phase2_schema() if db_ok else False,
         "schema_v2_2_phase4_ready": check_v2_2_phase4_schema() if db_ok else False,
+        "schema_v2_3_ready": check_v2_3_schema() if db_ok else False,
+        "schema_v2_3_1_ready": check_v2_3_schema() if db_ok else False,
         "gemini_configured": is_gemini_configured(),
         "missing_env_count": len(missing),
         "missing_env_vars": missing,
@@ -511,10 +997,10 @@ def get_catalog_appearances(
         default=None,
         ge=1,
         le=TOTAL_COMBINATIONS,
-        description="Look up a single combo_id (1..3600)",
+        description="Look up a single 1-of-1 catalog_serial (1..8888)",
     ),
 ) -> dict[str, Any]:
-    """Return the full 3,600-combo realistic pet catalog, stories, Day/Night affinities, and names."""
+    """Return the full 8,888 unique 1-of-1 companion catalog, 13 regions, stories, and names."""
     if combo_id is not None:
         try:
             appearance = resolve_by_combo_id(combo_id)
@@ -575,12 +1061,19 @@ def get_public_auth_config() -> dict[str, str]:
 
 @app.post("/auth/signup", tags=["Auth"])
 def auth_signup(payload: SignupRequest) -> dict[str, Any]:
-    """Register a user after verifying Terms of Service & Privacy Policy acceptance."""
+    """Register a user after verifying Terms & Privacy acceptance and storing permanent Home Origin."""
     if not payload.consent_accepted:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please accept our Terms of Service & Privacy Policy to create an account.",
         )
+
+    chosen_home: Optional[str] = None
+    if payload.home_region:
+        try:
+            chosen_home = get_plaza_info(payload.home_region)["id"]
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     result = signup_user(payload.email, payload.password)
     user_id = result.get("user_id")
@@ -589,20 +1082,49 @@ def auth_signup(payload: SignupRequest) -> dict[str, Any]:
         try:
             with get_db() as conn:
                 with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        INSERT INTO public.v2_profiles (
-                            user_id, display_name, lucky_coins, consent_accepted_at, consent_version
+                    if _has_v2_3_profile_columns(cur):
+                        start_region = chosen_home or DEFAULT_REGION_ID
+                        is_locked = chosen_home is not None
+                        cur.execute(
+                            """
+                            INSERT INTO public.v2_profiles (
+                                user_id, display_name, lucky_coins,
+                                home_region, current_region, home_region_locked,
+                                consent_accepted_at, consent_version
+                            )
+                            VALUES (%s, %s, %s, %s, %s, %s, now(), %s)
+                            ON CONFLICT (user_id) DO UPDATE
+                            SET home_region = COALESCE(public.v2_profiles.home_region, EXCLUDED.home_region),
+                                current_region = COALESCE(public.v2_profiles.current_region, EXCLUDED.current_region),
+                                home_region_locked = (public.v2_profiles.home_region_locked OR EXCLUDED.home_region_locked),
+                                consent_accepted_at = COALESCE(public.v2_profiles.consent_accepted_at, now()),
+                                consent_version = EXCLUDED.consent_version
+                            """,
+                            (
+                                user_id,
+                                default_name,
+                                STARTER_LUCKY_COINS,
+                                chosen_home,
+                                start_region,
+                                is_locked,
+                                payload.consent_version,
+                            ),
                         )
-                        VALUES (%s, %s, %s, now(), %s)
-                        ON CONFLICT (user_id) DO UPDATE
-                        SET consent_accepted_at = COALESCE(public.v2_profiles.consent_accepted_at, now()),
-                            consent_version = EXCLUDED.consent_version
-                        """,
-                        (user_id, default_name, STARTER_LUCKY_COINS, payload.consent_version),
-                    )
+                    else:
+                        cur.execute(
+                            """
+                            INSERT INTO public.v2_profiles (
+                                user_id, display_name, lucky_coins, consent_accepted_at, consent_version
+                            )
+                            VALUES (%s, %s, %s, now(), %s)
+                            ON CONFLICT (user_id) DO UPDATE
+                            SET consent_accepted_at = COALESCE(public.v2_profiles.consent_accepted_at, now()),
+                                consent_version = EXCLUDED.consent_version
+                            """,
+                            (user_id, default_name, STARTER_LUCKY_COINS, payload.consent_version),
+                        )
         except Exception as exc:
-            logger.warning("Could not record v2_profiles consent on signup for %s: %s", user_id, exc)
+            logger.warning("Could not record v2_profiles consent/origin on signup for %s: %s", user_id, exc)
 
     return result
 
@@ -635,11 +1157,15 @@ def auth_update_password(
 def get_profile(
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Fetch user's Lucky Tails profile, auto-provisioning existing v2.1 users with 88 coins."""
+    """Fetch player profile with Golden Coins, Landmark Origin, and live adoption eligibility."""
     with get_db() as conn:
         with conn.cursor() as cur:
             profile = ensure_profile(cur, owner_id)
-    return _format_profile_response(profile)
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile)
+    return {
+        **_format_profile_response(profile),
+        "adoption_eligibility": eligibility,
+    }
 
 
 @app.patch("/profile", tags=["Profile"])
@@ -691,13 +1217,71 @@ def update_profile(
     return _format_profile_response(updated_profile)
 
 
+@app.post("/profile/home-region", tags=["Profile"])
+def set_profile_home_region(
+    payload: SetHomeRegionRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Allow existing players without a locked Home Origin to choose their permanent home once."""
+    try:
+        chosen = get_plaza_info(payload.home_region)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            if not _has_v2_3_profile_columns(cur):
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Home origin settings will be ready once the latest world update is applied.",
+                )
+            ensure_profile(cur, owner_id)
+            cur.execute(
+                "SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE",
+                (owner_id,),
+            )
+            current = fetch_one_dict(cur)
+            assert current is not None
+
+            if bool(current.get("home_region_locked")) and current.get("home_region"):
+                existing_info = get_plaza_info(str(current["home_region"]))
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Your Home Origin is already set to {existing_info['icon']} "
+                        f"{existing_info['name']} ({existing_info['sanctuary_name']})."
+                    ),
+                )
+
+            cur.execute(
+                """
+                UPDATE public.v2_profiles
+                SET home_region = %s,
+                    current_region = %s,
+                    home_region_locked = TRUE
+                WHERE user_id = %s
+                RETURNING *
+                """,
+                (chosen["id"], chosen["id"], owner_id),
+            )
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
+
+    return {
+        **_format_profile_response(updated_profile),
+        "message": f"Home Origin set to {chosen['icon']} {chosen['name']} ({chosen['sanctuary_name']})!",
+    }
+
+
 @app.post("/profile/checkin", tags=["Profile"])
 def daily_checkin(
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Claim +8 Lucky Coins once per GMT+8 day, plus +18 bonus on every 7-day streak."""
+    """Claim +8 Golden Coins once per GMT+8 day (+18 on 7-day streak) & give owned pets a daily Love boost."""
     today = today_gmt8()
     yesterday = today - timedelta(days=1)
+    utc_now = datetime.now(timezone.utc)
+    love_boosted_count = 0
 
     with get_db() as conn:
         with conn.cursor() as cur:
@@ -731,10 +1315,35 @@ def daily_checkin(
             updated_profile = fetch_one_dict(cur)
             assert updated_profile is not None
 
+            # Weighted daily-login Love Heart spark for all owned companions
+            if _has_v2_3_1_love_columns(cur):
+                cur.execute(
+                    "SELECT id, is_main_pet, love_score, last_interaction_at FROM public.v2_pets WHERE owner_id = %s",
+                    (owner_id,),
+                )
+                for p_row in fetch_all_dicts(cur):
+                    eff_love = compute_effective_love_score(
+                        p_row.get("love_score"),
+                        p_row.get("last_interaction_at"),
+                        utc_now,
+                    )
+                    gain = compute_checkin_love_gain(is_main_pet=bool(p_row.get("is_main_pet")))
+                    next_love = round(min(MAX_LOVE_SCORE, eff_love + gain), 2)
+                    cur.execute(
+                        """
+                        UPDATE public.v2_pets
+                        SET love_score = %s, last_interaction_at = %s
+                        WHERE id = %s AND owner_id = %s
+                        """,
+                        (next_love, utc_now, int(p_row["id"]), owner_id),
+                    )
+                    love_boosted_count += 1
+
+    love_note = " Your companions felt the daily love ❤️!" if love_boosted_count > 0 else ""
     msg = (
-        f"7-Day Streak Bonus! Claimed +{total_reward} Lucky Coins (+{DAILY_CHECKIN_COINS} daily + {streak_bonus} bonus)!"
+        f"7-Day Streak Bonus! Claimed +{total_reward} Golden Coins (+{DAILY_CHECKIN_COINS} daily + {streak_bonus} bonus)!{love_note}"
         if streak_bonus > 0
-        else f"Daily Check-In complete! Claimed +{total_reward} Lucky Coins (Day {new_streak} streak)."
+        else f"Daily Check-In complete! Claimed +{total_reward} Golden Coins (Day {new_streak} streak).{love_note}"
     )
     return {
         **_format_profile_response(updated_profile),
@@ -742,6 +1351,7 @@ def daily_checkin(
         "base_coins": DAILY_CHECKIN_COINS,
         "streak_bonus": streak_bonus,
         "checkin_streak": new_streak,
+        "love_boosted_count": love_boosted_count,
         "message": msg,
     }
 
@@ -776,8 +1386,10 @@ def delete_account_data(
                 )
                 deleted_posts += cur.rowcount
 
-            # 1b. Delete Phase 4 Fortune World social data if tables exist
+            # 1b. Delete Phase 4 Fortune World & v2.3.1 Gifting social data if tables exist
             for table_name, where_expr, param_count in (
+                ("companion_gifts", "sender_id = %s OR recipient_id = %s", 2),
+                ("v2_companion_gifts", "sender_id = %s OR recipient_id = %s", 2),
                 ("v2_board_blessings", "sender_id = %s", 1),
                 ("v2_board_reports", "reporter_id = %s", 1),
                 ("v2_board_posts", "user_id = %s", 1),
@@ -862,13 +1474,19 @@ def list_pets(
             count_row = fetch_one_dict(cur)
             total_owned = int(count_row["total_owned"]) if count_row else len(rows)
 
-    pets = [enrich_pet_row(row) for row in rows]
+            profile_row = ensure_profile(cur, owner_id)
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile_row)
+            pending_gift_ids = _get_pending_gift_pet_ids(cur, owner_id)
+
+    pets = [enrich_pet_row(row, pending_gift_pet_ids=pending_gift_ids) for row in rows]
     return {
         "pets": pets,
         "count": len(pets),
+        "max_pets": MAX_OWNED_PETS,
         "collected_unique_combos": total_owned,
         "catalog_total": TOTAL_COMBINATIONS,
         "max_level": MAX_PET_LEVEL,
+        "adoption_eligibility": eligibility,
         "gmt8_period": get_gmt8_day_night_period(),
     }
 
@@ -878,47 +1496,37 @@ def create_pet(
     payload: PetCreateRequest,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Adopt a new companion via the Wishing Bowl ("Wish to Have") offering (>= 33 Lucky Coins).
+    """Adopt a 1-of-1 companion from your current Landmark's Adoption Sanctuary via the Wishing Bowl.
 
-    - Species is 100% guaranteed.
-    - Coat, Pattern, Accessory, Collar, Gender, and Primary Trait are rolled against
-      hidden internal weights (3/6/8) boosted smoothly by `coin_offering`.
-    - Deducts `coin_offering` atomically inside the same DB transaction.
+    Enforces strictly on the server:
+    - 8-pet maximum sanctuary cap (pending outgoing gifts still occupy a slot).
+    - 8-day adoption cooldown & Main Pet Love Meter >= N hearts for 2nd..8th companion.
+    - Location-locked adoption strictly from unowned serials at your current Landmark Sanctuary.
+    - Global PostgreSQL UNIQUE ownership on `catalog_serial` + developer stock alerts (<10% / 0).
     """
     offering = int(payload.coin_offering)
     if offering < MIN_WISHING_BOWL_COINS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Wishing Bowl requires a minimum offering of {MIN_WISHING_BOWL_COINS} Lucky Coins.",
+            detail=f"Wishing Bowl requires a minimum offering of {MIN_WISHING_BOWL_COINS} Golden Coins.",
         )
 
     try:
-        wish_roll = roll_wishing_bowl_adoption(
+        validate_and_resolve_appearance(
             species=payload.species,
-            wished_primary=payload.trait_primary,
-            wished_secondary=payload.trait_secondary,
-            wished_tertiary=payload.trait_tertiary,
-            wished_collar=payload.collar_color,
-            wished_gender=payload.gender,
-            wished_primary_trait=payload.primary_trait,
-            coin_offering=offering,
+            trait_primary=payload.trait_primary,
+            trait_secondary=payload.trait_secondary,
+            trait_tertiary=payload.trait_tertiary,
+            collar_color=payload.collar_color,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    appearance = wish_roll["appearance"]
-    rolled_gender = wish_roll["gender"]
-    rolled_primary_trait = wish_roll["primary_trait"]
-
-    # Give the companion's rolled Primary Trait a Lv. 2 starting spark
-    initial_traits = normalize_traits_levels({rolled_primary_trait: 2})
-    initial_trait_xp = normalize_traits_xp({})
     initial_affinity = 50
     initial_level = 1
 
     with get_db() as conn:
         with conn.cursor() as cur:
-            # Ensure profile exists, then lock row to atomically verify & deduct Lucky Coins
             ensure_profile(cur, owner_id)
             cur.execute(
                 "SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE",
@@ -926,36 +1534,61 @@ def create_pet(
             )
             profile_row = fetch_one_dict(cur)
             assert profile_row is not None
+
+            # Enforce 8-pet cap, 8-day cooldown & Main Pet Love Gate
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile_row)
+            if not eligibility["can_adopt"]:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=" ".join(eligibility["blocking_reasons"]),
+                )
+            is_first_companion = eligibility["owned_count"] == 0
+
+            current_region = sanitize_region_id(
+                profile_row.get("current_region") or profile_row.get("home_region"),
+                default=DEFAULT_REGION_ID,
+            )
+            current_region_info = get_plaza_info(current_region)
+
+            if payload.target_region:
+                try:
+                    target_info = get_plaza_info(payload.target_region)
+                except ValueError as exc:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+                if target_info["id"] != current_region:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=(
+                            f"Travel to {target_info['name']} ({target_info['sanctuary_name']}) "
+                            f"to meet this companion!"
+                        ),
+                    )
+
+            if payload.desired_serial is not None:
+                native_for_serial = get_native_region_for_serial(payload.desired_serial)
+                if native_for_serial != current_region:
+                    native_info = get_plaza_info(native_for_serial)
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=(
+                            f"Companion #{payload.desired_serial:04d} waits at {native_info['sanctuary_name']} "
+                            f"({native_info['name']}). Travel to {native_info['name']} to meet this companion!"
+                        ),
+                    )
+
             current_coins = int(profile_row.get("lucky_coins") or 0)
             if current_coins < offering:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=(
-                        f"Not enough Lucky Coins! You offered {offering} coins, "
-                        f"but your sanctuary pouch has {current_coins}. "
-                        f"Claim your Daily Check-In or lower your offering (min {MIN_WISHING_BOWL_COINS})."
+                        f"Not enough Golden Coins! You offered {offering} coins, "
+                        f"and your pouch has {current_coins}. "
+                        f"Claim your daily check-in or lower your offering (min {MIN_WISHING_BOWL_COINS})."
                     ),
                 )
 
-            cur.execute(
-                """
-                UPDATE public.v2_profiles
-                SET lucky_coins = lucky_coins - %s
-                WHERE user_id = %s
-                RETURNING *
-                """,
-                (offering, owner_id),
-            )
-            updated_profile = fetch_one_dict(cur)
-            assert updated_profile is not None
-
-            if payload.set_active:
-                cur.execute(
-                    "UPDATE public.v2_pets SET is_active = FALSE "
-                    "WHERE owner_id = %s AND is_active = TRUE",
-                    (owner_id,),
-                )
-
+            has_v2_3_cols = _has_v2_3_pet_columns(cur)
+            has_love_cols = _has_v2_3_1_love_columns(cur)
             cur.execute(
                 """
                 SELECT 1 FROM information_schema.columns
@@ -967,87 +1600,161 @@ def create_pet(
             )
             has_trait_xp_col = cur.fetchone() is not None
 
-            if has_trait_xp_col:
+            if payload.set_active:
+                cur.execute(
+                    "UPDATE public.v2_pets SET is_active = FALSE "
+                    "WHERE owner_id = %s AND is_active = TRUE",
+                    (owner_id,),
+                )
+
+            pet_row: dict[str, Any] | None = None
+            wish_roll: dict[str, Any] | None = None
+
+            for attempt in range(3):
+                if has_v2_3_cols:
+                    cur.execute(
+                        "SELECT catalog_serial FROM public.v2_pets WHERE native_region = %s",
+                        (current_region,),
+                    )
+                    owned_serials = {int(r["catalog_serial"]) for r in fetch_all_dicts(cur)}
+                else:
+                    cur.execute("SELECT combo_id FROM public.v2_pets")
+                    owned_serials = {int(r["combo_id"]) for r in fetch_all_dicts(cur)}
+
+                try:
+                    wish_roll = roll_wishing_bowl_adoption_in_region(
+                        region_id=current_region,
+                        owned_serials=owned_serials,
+                        species=payload.species,
+                        wished_primary=payload.trait_primary,
+                        wished_secondary=payload.trait_secondary,
+                        wished_tertiary=payload.trait_tertiary,
+                        wished_collar=payload.collar_color,
+                        wished_gender=payload.gender,
+                        wished_primary_trait=payload.primary_trait,
+                        coin_offering=offering,
+                    )
+                except LookupError as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=str(exc),
+                    ) from exc
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=str(exc),
+                    ) from exc
+
+                appearance = wish_roll["appearance"]
+                serial_num = int(wish_roll["catalog_serial"])
+                rolled_gender = wish_roll["gender"]
+                rolled_primary_trait = wish_roll["primary_trait"]
+                initial_traits = normalize_traits_levels({rolled_primary_trait: 2})
+                initial_trait_xp = normalize_traits_xp({})
+
+                cols = [
+                    "owner_id", "name", "species", "tier",
+                    "trait_primary", "trait_secondary", "trait_tertiary", "collar_color",
+                    "combo_id", "appearance_code",
+                    "affinity", "fortune_level", "bond_xp",
+                    "adopted_at", "gender", "primary_trait", "traits_json",
+                    "is_active", "is_favorite",
+                ]
+                vals_sql = [
+                    "%s", "%s", "%s", "%s",
+                    "%s", "%s", "%s", "%s",
+                    "%s", "%s",
+                    "%s", "%s", "0",
+                    "now()", "%s", "%s", "%s::jsonb",
+                    "%s", "FALSE",
+                ]
+                ins_params: list[Any] = [
+                    owner_id,
+                    payload.name,
+                    appearance["species"],
+                    appearance["tier"],
+                    appearance["trait_primary"],
+                    appearance["trait_secondary"],
+                    appearance["trait_tertiary"],
+                    appearance["collar_color"],
+                    serial_num,
+                    appearance["appearance_code"],
+                    initial_affinity,
+                    initial_level,
+                    rolled_gender,
+                    rolled_primary_trait,
+                    json.dumps(initial_traits),
+                    payload.set_active,
+                ]
+                if has_trait_xp_col:
+                    cols.append("trait_xp_json")
+                    vals_sql.append("%s::jsonb")
+                    ins_params.append(json.dumps(initial_trait_xp))
+                if has_v2_3_cols:
+                    cols.extend(["catalog_serial", "native_region"])
+                    vals_sql.extend(["%s", "%s"])
+                    ins_params.extend([serial_num, current_region])
+                if has_love_cols:
+                    cols.extend(["is_main_pet", "love_score", "last_interaction_at"])
+                    vals_sql.extend(["%s", "%s", "now()"])
+                    ins_params.extend([is_first_companion, DEFAULT_LOVE_SCORE])
+
+                sp_name = f"adopt_serial_try_{attempt}"
+                cur.execute(f"SAVEPOINT {sp_name}")
+                try:
+                    cur.execute(
+                        f"INSERT INTO public.v2_pets ({', '.join(cols)}) "
+                        f"VALUES ({', '.join(vals_sql)}) RETURNING *",
+                        tuple(ins_params),
+                    )
+                    pet_row = fetch_one_dict(cur)
+                    cur.execute(f"RELEASE SAVEPOINT {sp_name}")
+                    break
+                except psycopg.errors.UniqueViolation:
+                    cur.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
+                    pet_row = None
+
+            if pet_row is None or wish_roll is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Another player just welcomed that companion! Please wish again.",
+                )
+
+            # Deduct Golden Coins & record last_adoption_at atomically
+            if _has_v2_3_1_profile_columns(cur):
                 cur.execute(
                     """
-                    INSERT INTO public.v2_pets (
-                        owner_id, name, species, tier,
-                        trait_primary, trait_secondary, trait_tertiary, collar_color,
-                        combo_id, appearance_code,
-                        affinity, fortune_level, bond_xp,
-                        adopted_at, gender, primary_trait, traits_json, trait_xp_json,
-                        is_active, is_favorite
-                    )
-                    VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, 0, now(), %s, %s, %s::jsonb, %s::jsonb, %s, FALSE
-                    )
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins - %s,
+                        last_adoption_at = now()
+                    WHERE user_id = %s
                     RETURNING *
                     """,
-                    (
-                        owner_id,
-                        payload.name,
-                        appearance["species"],
-                        appearance["tier"],
-                        appearance["trait_primary"],
-                        appearance["trait_secondary"],
-                        appearance["trait_tertiary"],
-                        appearance["collar_color"],
-                        appearance["combo_id"],
-                        appearance["appearance_code"],
-                        initial_affinity,
-                        initial_level,
-                        rolled_gender,
-                        rolled_primary_trait,
-                        json.dumps(initial_traits),
-                        json.dumps(initial_trait_xp),
-                        payload.set_active,
-                    ),
+                    (offering, owner_id),
                 )
             else:
                 cur.execute(
                     """
-                    INSERT INTO public.v2_pets (
-                        owner_id, name, species, tier,
-                        trait_primary, trait_secondary, trait_tertiary, collar_color,
-                        combo_id, appearance_code,
-                        affinity, fortune_level, bond_xp,
-                        adopted_at, gender, primary_trait, traits_json,
-                        is_active, is_favorite
-                    )
-                    VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, 0, now(), %s, %s, %s::jsonb, %s, FALSE
-                    )
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins - %s
+                    WHERE user_id = %s
                     RETURNING *
                     """,
-                    (
-                        owner_id,
-                        payload.name,
-                        appearance["species"],
-                        appearance["tier"],
-                        appearance["trait_primary"],
-                        appearance["trait_secondary"],
-                        appearance["trait_tertiary"],
-                        appearance["collar_color"],
-                        appearance["combo_id"],
-                        appearance["appearance_code"],
-                        initial_affinity,
-                        initial_level,
-                        rolled_gender,
-                        rolled_primary_trait,
-                        json.dumps(initial_traits),
-                        payload.set_active,
-                    ),
+                    (offering, owner_id),
                 )
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
 
-            pet_row = fetch_one_dict(cur)
-            assert pet_row is not None
+            appearance = wish_roll["appearance"]
+            rolled_gender = wish_roll["gender"]
+            rolled_primary_trait = wish_roll["primary_trait"]
             pet_id = pet_row["id"]
+            serial_num = int(wish_roll["catalog_serial"])
 
             gender_sym = "♂" if rolled_gender == "male" else "♀"
             adopt_note = (
-                f"Wishing Bowl adoption ({offering} coins · "
+                f"Adopted from {current_region_info['sanctuary_name']} ({current_region_info['name']}) "
+                f"({offering} coins · #{serial_num:04d} / {TOTAL_COMBINATIONS:,} · "
                 f"{wish_roll['wishes_granted_count']}/{wish_roll['total_wishes']} wishes granted): "
                 f"welcomed {pet_row['name']} {gender_sym} ({appearance['labels']['summary']}, "
                 f"Primary: {rolled_primary_trait})"
@@ -1073,18 +1780,79 @@ def create_pet(
             )
             welcome_msg = fetch_one_dict(cur)
 
+            # Live remaining pool + automatic developer stock alert (<10% or 0)
+            region_total = get_region_quota(current_region)
+            if has_v2_3_cols:
+                cur.execute(
+                    "SELECT COUNT(*) AS cnt FROM public.v2_pets WHERE native_region = %s",
+                    (current_region,),
+                )
+                region_owned = int((fetch_one_dict(cur) or {}).get("cnt", 0))
+            else:
+                region_owned = len(owned_serials) + 1
+            region_available = max(0, region_total - region_owned)
+            _check_and_log_region_stock_alert(cur, current_region, region_available, region_total)
+            updated_eligibility = evaluate_adoption_eligibility(cur, owner_id, updated_profile)
+
     formatted_profile = _format_profile_response(updated_profile)
     return {
         "pet": enrich_pet_row(pet_row),
         "profile": formatted_profile["profile"],
+        "adoption_eligibility": updated_eligibility,
         "welcome_message": welcome_msg,
         "wishing_result": {
             "coin_offering": offering,
             "remaining_coins": int(updated_profile.get("lucky_coins") or 0),
+            "catalog_serial": serial_num,
+            "native_region": current_region,
+            "sanctuary_name": current_region_info["sanctuary_name"],
             "wishes_granted_count": wish_roll["wishes_granted_count"],
             "total_wishes": wish_roll["total_wishes"],
             "outcomes": wish_roll["outcomes"],
         },
+        "region_availability": {
+            "region_id": current_region,
+            "sanctuary_name": current_region_info["sanctuary_name"],
+            "total_companions": region_total,
+            "owned_count": region_owned,
+            "available_count": region_available,
+        },
+    }
+
+
+@app.post("/pets/{pet_id}/set-main", tags=["Pets"])
+def set_main_pet(
+    pet_id: int,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Switch your Main Pet anytime in the Sanctuary."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            if not _has_v2_3_1_love_columns(cur):
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Main Pet switching will be ready once the latest world update is applied.",
+                )
+            pet_row = get_owned_pet_or_404(cur, pet_id, owner_id)
+            cur.execute(
+                "UPDATE public.v2_pets SET is_main_pet = FALSE WHERE owner_id = %s AND is_main_pet = TRUE",
+                (owner_id,),
+            )
+            cur.execute(
+                "UPDATE public.v2_pets SET is_main_pet = TRUE WHERE id = %s AND owner_id = %s RETURNING *",
+                (pet_id, owner_id),
+            )
+            updated = fetch_one_dict(cur)
+            assert updated is not None
+            profile_row = ensure_profile(cur, owner_id)
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile_row)
+            pending_gift_ids = _get_pending_gift_pet_ids(cur, owner_id)
+
+    enriched = enrich_pet_row(updated, pending_gift_pet_ids=pending_gift_ids)
+    return {
+        "pet": enriched,
+        "adoption_eligibility": eligibility,
+        "message": f"★ {pet_row['name']} is now your Main Pet!",
     }
 
 
@@ -1111,8 +1879,9 @@ def get_pet_detail(
                 (pet_id, owner_id),
             )
             message_count = int((fetch_one_dict(cur) or {}).get("cnt", 0))
+            pending_gift_ids = _get_pending_gift_pet_ids(cur, owner_id)
 
-    enriched = enrich_pet_row(pet_row)
+    enriched = enrich_pet_row(pet_row, pending_gift_pet_ids=pending_gift_ids)
     enriched["fact_count"] = fact_count
     enriched["message_count"] = message_count
     return enriched
@@ -1174,6 +1943,12 @@ def update_pet(
             appearance_changed = any(field in provided_fields for field in appearance_fields)
             resolved_appearance: dict[str, Any] | None = None
             if appearance_changed:
+                pending_ids = _get_pending_gift_pet_ids(cur, owner_id)
+                if pet_id in pending_ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Cancel the pending gift offer before customizing this companion.",
+                    )
                 target_species = payload.species or current["species"]
                 target_primary = payload.trait_primary or current["trait_primary"]
                 target_secondary = payload.trait_secondary or current["trait_secondary"]
@@ -1196,6 +1971,25 @@ def update_pet(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         detail=str(exc),
                     ) from exc
+
+                # Enforce location-locked native region if changing to a different 1-of-1 serial
+                if resolved_appearance["catalog_serial"] != int(
+                    current.get("catalog_serial") or current.get("combo_id") or 1
+                ):
+                    prof_row = ensure_profile(cur, owner_id)
+                    cur_reg = sanitize_region_id(
+                        prof_row.get("current_region") or prof_row.get("home_region"),
+                        default=DEFAULT_REGION_ID,
+                    )
+                    if resolved_appearance["native_region"] != cur_reg:
+                        native_meta = get_plaza_info(resolved_appearance["native_region"])
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail=(
+                                f"Companion #{resolved_appearance['catalog_serial']:04d} is native to "
+                                f"{native_meta['name']}. Travel to {native_meta['name']} to meet this companion!"
+                            ),
+                        )
 
                 set_clauses.extend(
                     [
@@ -1221,6 +2015,14 @@ def update_pet(
                         resolved_appearance["appearance_code"],
                     ]
                 )
+                if _has_v2_3_pet_columns(cur):
+                    set_clauses.extend(["catalog_serial = %s", "native_region = %s"])
+                    params.extend(
+                        [
+                            resolved_appearance["catalog_serial"],
+                            resolved_appearance["native_region"],
+                        ]
+                    )
 
             if payload.is_active is not None:
                 if payload.is_active:
@@ -1231,6 +2033,14 @@ def update_pet(
                     )
                 set_clauses.append("is_active = %s")
                 params.append(payload.is_active)
+
+            if payload.is_main_pet and _has_v2_3_1_love_columns(cur):
+                cur.execute(
+                    "UPDATE public.v2_pets SET is_main_pet = FALSE "
+                    "WHERE owner_id = %s AND id <> %s AND is_main_pet = TRUE",
+                    (owner_id, pet_id),
+                )
+                set_clauses.append("is_main_pet = TRUE")
 
             if payload.is_favorite is not None:
                 set_clauses.append("is_favorite = %s")
@@ -1325,14 +2135,35 @@ def update_pet(
                         params.append(utc_now)
                     extra_note = "gentle pat"
 
-                # Apply bond gain, 8-trait XP & 80-bond leveling if not on spam-friendly pet cooldown
+                # Apply bond gain, Love XP synergy (+5%/heart), Love Heart growth & 8-trait XP
                 if not bond_on_cooldown:
-                    delta_bond_earned = bond_gain
+                    has_love_cols = _has_v2_3_1_love_columns(cur)
+                    eff_love = compute_effective_love_score(
+                        current.get("love_score"),
+                        current.get("last_interaction_at") or current.get("updated_at"),
+                        utc_now,
+                    )
+                    love_mult = compute_love_xp_multiplier(eff_love)
+                    boosted_xp_gain = max(bond_gain, int(round(bond_gain * love_mult)))
+
+                    delta_bond_earned = boosted_xp_gain
                     new_affinity = min(100, new_affinity + bond_gain)
                     new_level, new_bond_xp, leveled_up = compute_level_progression(
-                        new_level, new_bond_xp, bond_gain
+                        new_level, new_bond_xp, boosted_xp_gain
                     )
                     stats_updated = True
+
+                    love_gain_val = 0.0
+                    if has_love_cols:
+                        prof_for_love = ensure_profile(cur, owner_id)
+                        last_ci = prof_for_love.get("last_checkin_date")
+                        if isinstance(last_ci, datetime):
+                            last_ci = last_ci.date()
+                        checked_today = last_ci == today
+                        love_gain_val = compute_care_love_gain(action, checked_in_today=checked_today)
+                        next_love = round(min(MAX_LOVE_SCORE, eff_love + love_gain_val), 2)
+                        set_clauses.extend(["love_score = %s", "last_interaction_at = %s"])
+                        params.extend([next_love, utc_now])
 
                     pet_primary_trait = normalize_trait_name(
                         payload.primary_trait or current.get("primary_trait")
@@ -1350,7 +2181,13 @@ def update_pet(
                         params.append(json.dumps(upd_trait_xp))
 
                     gains_summary = ", ".join(f"+{g} {t}" for t, g in trait_gains.items())
-                    note = f"{action_desc} (+{bond_gain} bond • {gains_summary} • {extra_note})"
+                    love_note_part = f" • +{love_gain_val:.2f} ❤️" if love_gain_val > 0 else ""
+                    xp_note_part = (
+                        f"+{bond_gain} bond (+{boosted_xp_gain} XP)"
+                        if boosted_xp_gain > bond_gain
+                        else f"+{bond_gain} bond"
+                    )
+                    note = f"{action_desc} ({xp_note_part}{love_note_part} • {gains_summary} • {extra_note})"
                     if trait_level_ups:
                         up_txt = ", ".join(
                             f"{item['trait']} Lv.{item['new_level']}" for item in trait_level_ups
@@ -1402,7 +2239,7 @@ def update_pet(
                 except psycopg.errors.UniqueViolation as exc:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
-                        detail="That appearance combination is already owned by another pet in your sanctuary.",
+                        detail="That unique 1-of-1 companion already belongs to another player.",
                     ) from exc
                 updated_row = fetch_one_dict(cur)
             else:
@@ -1474,17 +2311,49 @@ def delete_pet(
     pet_id: int,
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """Release a pet (cascading facts, messages, logs) and auto-promote an active pet if needed."""
+    """Entrust a companion to its native Landmark Sanctuary, freeing its 1-of-1 serial & awarding Gratis Golden Coins."""
     with get_db() as conn:
         with conn.cursor() as cur:
             pet_row = get_owned_pet_or_404(cur, pet_id, owner_id)
+
+            pending_ids = _get_pending_gift_pet_ids(cur, owner_id)
+            if pet_id in pending_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This companion has a pending gift offer. Cancel the gift first before entrusting them to the Sanctuary.",
+                )
+
             was_active = bool(pet_row["is_active"])
+            was_main = bool(pet_row.get("is_main_pet", False))
             pet_name = str(pet_row["name"])
+            pet_level = clamp_level(int(pet_row.get("fortune_level") or 1))
+            pet_affinity = max(0, min(100, int(pet_row.get("affinity") or 50)))
+            freed_serial = max(1, int(pet_row.get("catalog_serial") or pet_row.get("combo_id") or 1))
+            native_region = get_native_region_for_serial(freed_serial)
+            native_info = get_plaza_info(native_region)
+            gratis_coins = compute_release_gratis_coins(pet_level, pet_affinity)
 
             cur.execute(
                 "DELETE FROM public.v2_pets WHERE id = %s AND owner_id = %s",
                 (pet_id, owner_id),
             )
+
+            ensure_profile(cur, owner_id)
+            cur.execute(
+                """
+                UPDATE public.v2_profiles
+                SET lucky_coins = lucky_coins + %s
+                WHERE user_id = %s
+                RETURNING *
+                """,
+                (gratis_coins, owner_id),
+            )
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
+
+            promoted_main_pet_id: int | None = None
+            if was_main:
+                promoted_main_pet_id = _ensure_owner_has_main_pet(cur, owner_id)
 
             promoted_pet_id: int | None = None
             if was_active:
@@ -1505,12 +2374,33 @@ def delete_pet(
                         "WHERE id = %s AND owner_id = %s",
                         (promoted_pet_id, owner_id),
                     )
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, updated_profile)
 
+    formatted_profile = _format_profile_response(updated_profile)
     return {
         "deleted": True,
         "deleted_pet_id": pet_id,
         "deleted_pet_name": pet_name,
+        "freed_catalog_serial": freed_serial,
+        "native_region": native_region,
+        "native_region_info": {
+            "id": native_info["id"],
+            "name": native_info["name"],
+            "landmark": native_info["landmark"],
+            "sanctuary_name": native_info["sanctuary_name"],
+            "icon": native_info["icon"],
+            "flag": native_info["icon"],
+        },
+        "gratis_coins_earned": gratis_coins,
+        "profile": formatted_profile["profile"],
+        "adoption_eligibility": eligibility,
         "promoted_active_pet_id": promoted_pet_id,
+        "promoted_main_pet_id": promoted_main_pet_id,
+        "message": (
+            f"Entrusted {pet_name} (#{freed_serial:04d}) to {native_info['icon']} "
+            f"{native_info['sanctuary_name']} ({native_info['name']}). "
+            f"You received +{gratis_coins} Gratis Golden Coins!"
+        ),
     }
 
 
@@ -1800,13 +2690,21 @@ def chat_with_pet(
                         if saved_fact is not None:
                             saved_fact_id = int(saved_fact["id"])
 
-            # Chat earns +2 bond points + light Curious/Charming trait XP.
+            # Chat earns +2 bond points (+ Love XP speed boost) + gentle Love & Curious/Charming XP.
+            utc_now = datetime.now(timezone.utc)
+            eff_love = compute_effective_love_score(
+                current_pet.get("love_score"),
+                current_pet.get("last_interaction_at") or current_pet.get("updated_at"),
+                utc_now,
+            )
+            love_mult = compute_love_xp_multiplier(eff_love)
             chat_bond_gain = 2
+            boosted_chat_xp = max(chat_bond_gain, int(round(chat_bond_gain * love_mult)))
             new_affinity = min(100, int(current_pet["affinity"]) + chat_bond_gain)
             new_level, new_bond_xp, leveled_up = compute_level_progression(
                 int(current_pet["fortune_level"]),
                 int(current_pet.get("bond_xp") or 0),
-                chat_bond_gain,
+                boosted_chat_xp,
             )
             upd_chat_traits, upd_chat_xp, chat_trait_gains, chat_trait_ups = apply_trait_xp(
                 current_pet.get("traits_json"),
@@ -1815,43 +2713,32 @@ def chat_with_pet(
                 normalize_trait_name(current_pet.get("primary_trait")),
             )
 
+            chat_set = [
+                "affinity = %s",
+                "fortune_level = %s",
+                "bond_xp = %s",
+                "traits_json = %s::jsonb",
+            ]
+            chat_params: list[Any] = [
+                new_affinity,
+                new_level,
+                new_bond_xp,
+                json.dumps(upd_chat_traits),
+            ]
             if "trait_xp_json" in current_pet:
-                cur.execute(
-                    """
-                    UPDATE public.v2_pets
-                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
-                        traits_json = %s::jsonb, trait_xp_json = %s::jsonb
-                    WHERE id = %s AND owner_id = %s
-                    RETURNING *
-                    """,
-                    (
-                        new_affinity,
-                        new_level,
-                        new_bond_xp,
-                        json.dumps(upd_chat_traits),
-                        json.dumps(upd_chat_xp),
-                        pet_id,
-                        owner_id,
-                    ),
-                )
-            else:
-                cur.execute(
-                    """
-                    UPDATE public.v2_pets
-                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
-                        traits_json = %s::jsonb
-                    WHERE id = %s AND owner_id = %s
-                    RETURNING *
-                    """,
-                    (
-                        new_affinity,
-                        new_level,
-                        new_bond_xp,
-                        json.dumps(upd_chat_traits),
-                        pet_id,
-                        owner_id,
-                    ),
-                )
+                chat_set.append("trait_xp_json = %s::jsonb")
+                chat_params.append(json.dumps(upd_chat_xp))
+            if _has_v2_3_1_love_columns(cur):
+                next_love = round(min(MAX_LOVE_SCORE, eff_love + compute_care_love_gain("chat")), 2)
+                chat_set.extend(["love_score = %s", "last_interaction_at = %s"])
+                chat_params.extend([next_love, utc_now])
+            chat_params.extend([pet_id, owner_id])
+
+            cur.execute(
+                f"UPDATE public.v2_pets SET {', '.join(chat_set)} "
+                f"WHERE id = %s AND owner_id = %s RETURNING *",
+                tuple(chat_params),
+            )
             updated_pet = fetch_one_dict(cur)
             assert updated_pet is not None
 
@@ -2132,7 +3019,7 @@ def _count_user_board_posts_today_gmt8(cur: psycopg.Cursor[Any], owner_id: str) 
         SELECT COUNT(*) AS cnt
         FROM public.v2_board_posts
         WHERE user_id = %s
-          AND (created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date = %s
+          AND ((created_at AT TIME ZONE 'UTC') + interval '8 hours')::date = %s
         """,
         (owner_id, today),
     )
@@ -2144,14 +3031,38 @@ def _count_user_board_posts_today_gmt8(cur: psycopg.Cursor[Any], owner_id: str) 
 def list_fortune_plazas(
     owner_id: str = Depends(get_current_user_id),
 ) -> dict[str, Any]:
-    """List all 13 SEA & East Asia Fortune World plaza rooms with live activity counts."""
+    """List all 13 Landmark Fortune Places with Sanctuary stock, plaza counts, and 24h rolling travel fares."""
     msg_counts: dict[str, int] = {}
     wish_counts: dict[str, int] = {}
     fortune_counts: dict[str, int] = {}
+    current_region = DEFAULT_REGION_ID
+    home_region: Optional[str] = None
+    lucky_coins = 0
+    region_stats_by_id: dict[str, dict[str, Any]] = {}
 
-    try:
-        with get_db() as conn:
-            with conn.cursor() as cur:
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+            raw_home = profile.get("home_region")
+            home_region = sanitize_region_id(raw_home, default="") if raw_home else None
+            current_region = sanitize_region_id(
+                profile.get("current_region"),
+                default=(home_region or DEFAULT_REGION_ID),
+            )
+            lucky_coins = int(profile.get("lucky_coins") or 0)
+            home_ret_cnt = int(profile.get("home_return_count") or 0)
+            home_ret_start = profile.get("home_return_window_start")
+
+            for rstat in _compute_region_pool_stats(
+                cur,
+                current_region,
+                home_region,
+                home_return_count=home_ret_cnt,
+                home_return_window_start=home_ret_start,
+            ):
+                region_stats_by_id[rstat["id"]] = rstat
+
+            try:
                 cur.execute(
                     "SELECT plaza_id, COUNT(*) AS cnt FROM public.v2_plaza_messages GROUP BY plaza_id"
                 )
@@ -2172,16 +3083,17 @@ def list_fortune_plazas(
                         wish_counts[pid] = int(row["cnt"])
                     else:
                         fortune_counts[pid] = int(row["cnt"])
-    except psycopg.Error:
-        # Gracefully return static 13-plaza catalog if Phase 4 SQL hasn't been run yet
-        pass
+            except psycopg.Error:
+                pass
 
     plazas = []
     for entry in FORTUNE_WORLD_COUNTRIES:
         pid = entry["id"]
+        stat = region_stats_by_id.get(pid, {})
         plazas.append(
             {
                 **entry,
+                **stat,
                 "message_count": msg_counts.get(pid, 0),
                 "wishing_count": wish_counts.get(pid, 0),
                 "fortune_count": fortune_counts.get(pid, 0),
@@ -2191,7 +3103,189 @@ def list_fortune_plazas(
     return {
         "plazas": plazas,
         "count": len(plazas),
+        "current_region": current_region,
+        "home_region": home_region,
+        "lucky_coins": lucky_coins,
         "gmt8_period": get_gmt8_day_night_period(),
+    }
+
+
+@app.get("/world/regions", tags=["Fortune World"])
+def get_world_regions(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Return live 8,888 Sanctuary availability across all 13 landmarks + 24h rolling travel fares."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+            raw_home = profile.get("home_region")
+            home_region = sanitize_region_id(raw_home, default="") if raw_home else None
+            current_region = sanitize_region_id(
+                profile.get("current_region"),
+                default=(home_region or DEFAULT_REGION_ID),
+            )
+            regions = _compute_region_pool_stats(
+                cur,
+                current_region,
+                home_region,
+                home_return_count=int(profile.get("home_return_count") or 0),
+                home_return_window_start=profile.get("home_return_window_start"),
+            )
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile)
+
+    formatted = _format_profile_response(profile)
+    return {
+        "regions": regions,
+        "count": len(regions),
+        "total_catalog": TOTAL_COMBINATIONS,
+        "current_region": current_region,
+        "home_region": home_region,
+        "profile": formatted["profile"],
+        "adoption_eligibility": eligibility,
+    }
+
+
+@app.post("/world/travel", tags=["Fortune World"])
+def travel_to_region(
+    payload: WorldTravelRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Travel to another Landmark, applying Haversine fare + 24-hour rolling Return-Home tiers."""
+    try:
+        dest = get_plaza_info(payload.destination_region)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    utc_now = datetime.now(timezone.utc)
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            if not _has_v2_3_profile_columns(cur):
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Regional travel will be ready once the latest world update is applied.",
+                )
+            ensure_profile(cur, owner_id)
+            cur.execute(
+                "SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE",
+                (owner_id,),
+            )
+            profile_row = fetch_one_dict(cur)
+            assert profile_row is not None
+
+            raw_home = profile_row.get("home_region")
+            home_region = sanitize_region_id(raw_home, default="") if raw_home else None
+            current_region = sanitize_region_id(
+                profile_row.get("current_region"),
+                default=(home_region or DEFAULT_REGION_ID),
+            )
+            home_ret_count = int(profile_row.get("home_return_count") or 0)
+            home_ret_start = _as_utc(profile_row.get("home_return_window_start"))
+
+            quote = compute_travel_quote(
+                current_region,
+                dest["id"],
+                home_region,
+                home_return_count=home_ret_count,
+                home_return_window_start=home_ret_start,
+                now_utc=utc_now,
+            )
+            if quote["already_here"]:
+                return {
+                    "traveled": False,
+                    "travel": quote,
+                    "destination": dest,
+                    "message": f"You're already at {dest['icon']} {dest['name']} ({dest['sanctuary_name']})!",
+                    **_format_profile_response(profile_row),
+                }
+
+            fare = int(quote["fare"])
+            current_coins = int(profile_row.get("lucky_coins") or 0)
+            if current_coins < fare:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Not enough Golden Coins! Traveling to {dest['name']} "
+                        f"({quote['distance_km']:,} km) costs {fare} Coins, "
+                        f"and you have {current_coins}."
+                    ),
+                )
+
+            has_v2_3_1_prof = _has_v2_3_1_profile_columns(cur)
+            if has_v2_3_1_prof and quote["is_homecoming"]:
+                window_expired = (
+                    home_ret_start is None
+                    or (utc_now - home_ret_start) >= timedelta(hours=24)
+                )
+                next_count = 1 if window_expired else (home_ret_count + 1)
+                next_start = utc_now if window_expired else home_ret_start
+                cur.execute(
+                    """
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins - %s,
+                        current_region = %s,
+                        home_return_count = %s,
+                        home_return_window_start = %s
+                    WHERE user_id = %s
+                    RETURNING *
+                    """,
+                    (fare, dest["id"], next_count, next_start, owner_id),
+                )
+            elif has_v2_3_1_prof and home_ret_start is not None and (utc_now - home_ret_start) >= timedelta(hours=24):
+                # Cleanly reset expired 24h window when traveling elsewhere
+                cur.execute(
+                    """
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins - %s,
+                        current_region = %s,
+                        home_return_count = 0,
+                        home_return_window_start = NULL
+                    WHERE user_id = %s
+                    RETURNING *
+                    """,
+                    (fare, dest["id"], owner_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins - %s,
+                        current_region = %s
+                    WHERE user_id = %s
+                    RETURNING *
+                    """,
+                    (fare, dest["id"], owner_id),
+                )
+
+            updated_profile = fetch_one_dict(cur)
+            assert updated_profile is not None
+            regions = _compute_region_pool_stats(
+                cur,
+                dest["id"],
+                home_region,
+                home_return_count=int(updated_profile.get("home_return_count") or 0),
+                home_return_window_start=updated_profile.get("home_return_window_start"),
+            )
+
+    fare_tag = (
+        f"FREE — {quote['return_home_tier_label']}"
+        if fare == 0 and quote["is_homecoming"]
+        else (
+            f"-{fare} Coins ({quote['return_home_tier_label']})"
+            if quote["is_homecoming"] and quote.get("return_home_tier_label")
+            else f"-{fare} Coins"
+        )
+    )
+    return {
+        "traveled": True,
+        "travel": quote,
+        "destination": dest,
+        "regions": regions,
+        "message": (
+            f"Arrived at {dest['icon']} {dest['name']} · {dest['sanctuary_name']}! "
+            f"({quote['distance_km']:,} km · {fare_tag})"
+        ),
+        **_format_profile_response(updated_profile),
     }
 
 
@@ -3007,6 +4101,742 @@ def report_board_post(
         "message": (
             "Post reached 3 unique reports and has been automatically hidden."
             if updated["is_hidden"]
-            else "Report received. Thank you for helping protect Lucky Tails Sanctuary!"
+            else "Report received. Thank you for helping keep Kounkaie welcoming!"
         ),
+    }
+
+
+# -----------------------------------------------------------------------------
+# 9. Cozy Companion Gifting ("Pass On" / "Gift") — 48h Auto-Expiry & Strict Gates
+# -----------------------------------------------------------------------------
+def _format_gift_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Build a clean JSON gift record with companion preview, expiry countdown & Sanctuary info."""
+    serial_num = max(1, int(row.get("catalog_serial") or 1))
+    native_region = get_native_region_for_serial(serial_num)
+    native_info = get_plaza_info(native_region)
+
+    pet_snap: dict[str, Any] | None = None
+    if row.get("pet_name") is not None:
+        age_info = compute_pet_age_info(row.get("pet_adopted_at") or row.get("pet_created_at"))
+        sp_key = str(row.get("pet_species") or "cat").strip().lower()
+        try:
+            sp_label = get_species_info(sp_key)["name"]
+        except ValueError:
+            sp_label = sp_key
+        pet_snap = {
+            "id": int(row["pet_id"]),
+            "name": str(row["pet_name"]),
+            "species": sp_key,
+            "species_label": sp_label,
+            "trait_primary": str(row.get("pet_trait_primary") or "ivory_cream"),
+            "trait_secondary": str(row.get("pet_trait_secondary") or "solid"),
+            "trait_tertiary": str(row.get("pet_trait_tertiary") or "gold_bell"),
+            "collar_color": str(row.get("pet_collar_color") or DEFAULT_COLLAR_COLOR),
+            "gender": "male" if str(row.get("pet_gender") or "").lower() == "male" else "female",
+            "level": clamp_level(int(row.get("pet_level") or 1)),
+            "catalog_serial": serial_num,
+            "native_region": native_region,
+            "sanctuary_name": native_info["sanctuary_name"],
+            "age_stage": age_info["stage_key"],
+            "age_display": age_info["display_label"],
+        }
+
+    expires_at = _as_utc(row.get("expires_at"))
+    created_dt = _as_utc(row.get("created_at"))
+    if expires_at is None and created_dt is not None:
+        expires_at = created_dt + timedelta(hours=GIFT_EXPIRY_HOURS)
+
+    remaining_sec = 0
+    if row.get("status") == "pending" and expires_at is not None:
+        remaining_sec = max(0, int((expires_at - datetime.now(timezone.utc)).total_seconds()))
+
+    return {
+        "id": int(row["id"]),
+        "pet_id": int(row["pet_id"]),
+        "catalog_serial": serial_num,
+        "native_region": native_region,
+        "native_region_info": {
+            "id": native_info["id"],
+            "name": native_info["name"],
+            "landmark": native_info["landmark"],
+            "sanctuary_name": native_info["sanctuary_name"],
+            "icon": native_info["icon"],
+            "flag": native_info["icon"],
+        },
+        "coin_thank_you": int(row.get("coin_thank_you") or 0),
+        "note": str(row.get("note") or ""),
+        "status": str(row.get("status") or "pending"),
+        "created_at": row.get("created_at"),
+        "expires_at": expires_at,
+        "expires_in_seconds": remaining_sec,
+        "expires_in_label": _format_cooldown_duration(remaining_sec) if remaining_sec > 0 else "",
+        "resolved_at": row.get("resolved_at"),
+        "sender": {
+            "user_id": str(row["sender_id"]),
+            "display_name": str(row.get("sender_name") or "").strip() or "Kounkaie Player",
+            "avatar_config": sanitize_avatar_config(row.get("sender_avatar")),
+        },
+        "recipient": {
+            "user_id": str(row["recipient_id"]),
+            "display_name": str(row.get("recipient_name") or "").strip() or "Kounkaie Player",
+            "avatar_config": sanitize_avatar_config(row.get("recipient_avatar")),
+        },
+        "pet": pet_snap,
+    }
+
+
+@app.get("/players/search", tags=["Gifts"])
+def search_players_for_gift(
+    q: str = Query(..., min_length=1, max_length=80),
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Find another player by display name or exact Player ID to send a companion gift."""
+    cleaned = q.strip()
+    if not cleaned:
+        return {"players": [], "count": 0}
+
+    parsed_uuid: Optional[str] = None
+    try:
+        parsed_uuid = str(UUID(cleaned))
+    except ValueError:
+        parsed_uuid = None
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            if parsed_uuid:
+                cur.execute(
+                    """
+                    SELECT user_id, display_name, avatar_config, current_region
+                    FROM public.v2_profiles
+                    WHERE user_id = %s AND user_id <> %s
+                    LIMIT 1
+                    """,
+                    (parsed_uuid, owner_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT user_id, display_name, avatar_config, current_region
+                    FROM public.v2_profiles
+                    WHERE user_id <> %s
+                      AND display_name ILIKE %s
+                    ORDER BY
+                        CASE WHEN lower(trim(display_name)) = lower(trim(%s)) THEN 0 ELSE 1 END,
+                        updated_at DESC
+                    LIMIT 8
+                    """,
+                    (owner_id, f"%{cleaned}%", cleaned),
+                )
+            rows = fetch_all_dicts(cur)
+
+    players = []
+    for row in rows:
+        reg = sanitize_region_id(row.get("current_region"), default=DEFAULT_REGION_ID)
+        reg_info = get_plaza_info(reg)
+        players.append(
+            {
+                "user_id": str(row["user_id"]),
+                "display_name": str(row.get("display_name") or "").strip() or "Kounkaie Player",
+                "avatar_config": sanitize_avatar_config(row.get("avatar_config")),
+                "current_region": reg,
+                "current_region_label": f"{reg_info['icon']} {reg_info['name']}",
+            }
+        )
+
+    return {"players": players, "count": len(players)}
+
+
+@app.get("/gifts", tags=["Gifts"])
+def list_companion_gifts(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """List incoming and outgoing Companion Gift / Pass On offers (auto-expiring 48h offers first)."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            gifts_table = _resolve_gifts_table(cur)
+            if not gifts_table:
+                return {
+                    "incoming": [],
+                    "outgoing": [],
+                    "pending_incoming_count": 0,
+                    "pending_outgoing_count": 0,
+                }
+
+            _expire_stale_gifts(cur)
+            profile = ensure_profile(cur, owner_id)
+            eligibility = evaluate_adoption_eligibility(cur, owner_id, profile)
+
+            base_select = f"""
+                SELECT
+                    g.*,
+                    sp.display_name AS sender_name,
+                    sp.avatar_config AS sender_avatar,
+                    rp.display_name AS recipient_name,
+                    rp.avatar_config AS recipient_avatar,
+                    p.name AS pet_name,
+                    p.species AS pet_species,
+                    p.trait_primary AS pet_trait_primary,
+                    p.trait_secondary AS pet_trait_secondary,
+                    p.trait_tertiary AS pet_trait_tertiary,
+                    p.collar_color AS pet_collar_color,
+                    p.gender AS pet_gender,
+                    p.fortune_level AS pet_level,
+                    p.adopted_at AS pet_adopted_at,
+                    p.created_at AS pet_created_at
+                FROM {gifts_table} g
+                LEFT JOIN public.v2_profiles sp ON sp.user_id = g.sender_id
+                LEFT JOIN public.v2_profiles rp ON rp.user_id = g.recipient_id
+                LEFT JOIN public.v2_pets p ON p.id = g.pet_id
+            """
+
+            cur.execute(
+                base_select
+                + """
+                WHERE g.recipient_id = %s
+                ORDER BY
+                    CASE WHEN g.status = 'pending' THEN 0 ELSE 1 END,
+                    g.created_at DESC
+                LIMIT 25
+                """,
+                (owner_id,),
+            )
+            incoming_rows = fetch_all_dicts(cur)
+
+            cur.execute(
+                base_select
+                + """
+                WHERE g.sender_id = %s
+                ORDER BY
+                    CASE WHEN g.status = 'pending' THEN 0 ELSE 1 END,
+                    g.created_at DESC
+                LIMIT 25
+                """,
+                (owner_id,),
+            )
+            outgoing_rows = fetch_all_dicts(cur)
+
+    incoming = [_format_gift_row(r) for r in incoming_rows]
+    outgoing = [_format_gift_row(r) for r in outgoing_rows]
+    pending_in = sum(1 for item in incoming if item["status"] == "pending")
+    pending_out = sum(1 for item in outgoing if item["status"] == "pending")
+
+    return {
+        "incoming": incoming,
+        "outgoing": outgoing,
+        "pending_incoming_count": pending_in,
+        "pending_outgoing_count": pending_out,
+        "adoption_eligibility": eligibility,
+    }
+
+
+@app.post("/gifts", status_code=status.HTTP_201_CREATED, tags=["Gifts"])
+def create_companion_gift(
+    payload: CompanionGiftCreateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Send a Free Gift or Gift with Coin Thank-You (48h auto-expiry; cannot gift your only pet)."""
+    if payload.note:
+        shield = check_regex_shield(payload.note)
+        if not shield["safe"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=shield["reason"],
+            )
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            gifts_table = _resolve_gifts_table(cur)
+            if not gifts_table:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Companion gifting will be ready once the latest world update is applied.",
+                )
+
+            _expire_stale_gifts(cur)
+            pet_row = get_owned_pet_or_404(cur, payload.pet_id, owner_id)
+
+            # Never allow gifting your only remaining companion
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM public.v2_pets WHERE owner_id = %s",
+                (owner_id,),
+            )
+            owned_cnt = int((fetch_one_dict(cur) or {}).get("cnt", 0))
+            if owned_cnt <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="You can't pass on your only companion! Welcome another friend first before gifting.",
+                )
+
+            serial_num = max(1, int(pet_row.get("catalog_serial") or pet_row.get("combo_id") or 1))
+
+            recipient_row: dict[str, Any] | None = None
+            raw_query = payload.recipient_query.strip()
+            try:
+                target_uuid = str(UUID(raw_query))
+            except ValueError:
+                target_uuid = None
+
+            if target_uuid:
+                cur.execute(
+                    "SELECT user_id, display_name FROM public.v2_profiles WHERE user_id = %s",
+                    (target_uuid,),
+                )
+                recipient_row = fetch_one_dict(cur)
+            else:
+                cur.execute(
+                    """
+                    SELECT user_id, display_name
+                    FROM public.v2_profiles
+                    WHERE user_id <> %s
+                      AND lower(trim(display_name)) = lower(trim(%s))
+                    LIMIT 2
+                    """,
+                    (owner_id, raw_query),
+                )
+                exact_matches = fetch_all_dicts(cur)
+                if len(exact_matches) == 1:
+                    recipient_row = exact_matches[0]
+                elif len(exact_matches) > 1:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"Multiple players share the name '{raw_query}'. "
+                            f"Pick the exact player from the search list or enter their Player ID."
+                        ),
+                    )
+
+            if recipient_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=(
+                        f"Could not find a player matching '{raw_query}'. "
+                        f"Search by their display name or paste their Player ID."
+                    ),
+                )
+
+            recipient_id = str(recipient_row["user_id"])
+            if recipient_id == owner_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="You already care for this companion!",
+                )
+
+            try:
+                if gifts_table == "public.companion_gifts":
+                    cur.execute(
+                        """
+                        INSERT INTO public.companion_gifts (
+                            pet_id, catalog_serial, sender_id, recipient_id,
+                            coin_thank_you, note, status, expires_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, 'pending', now() + interval '48 hours')
+                        RETURNING id
+                        """,
+                        (
+                            payload.pet_id,
+                            serial_num,
+                            owner_id,
+                            recipient_id,
+                            int(payload.coin_thank_you),
+                            payload.note,
+                        ),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_companion_gifts (
+                            pet_id, catalog_serial, sender_id, recipient_id,
+                            coin_thank_you, note, status
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, 'pending')
+                        RETURNING id
+                        """,
+                        (
+                            payload.pet_id,
+                            serial_num,
+                            owner_id,
+                            recipient_id,
+                            int(payload.coin_thank_you),
+                            payload.note,
+                        ),
+                    )
+            except psycopg.errors.UniqueViolation as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This companion already has a pending gift offer.",
+                ) from exc
+
+            new_gift_id = int((fetch_one_dict(cur) or {})["id"])
+            cur.execute(
+                f"""
+                SELECT
+                    g.*,
+                    sp.display_name AS sender_name,
+                    sp.avatar_config AS sender_avatar,
+                    rp.display_name AS recipient_name,
+                    rp.avatar_config AS recipient_avatar,
+                    p.name AS pet_name,
+                    p.species AS pet_species,
+                    p.trait_primary AS pet_trait_primary,
+                    p.trait_secondary AS pet_trait_secondary,
+                    p.trait_tertiary AS pet_trait_tertiary,
+                    p.collar_color AS pet_collar_color,
+                    p.gender AS pet_gender,
+                    p.fortune_level AS pet_level,
+                    p.adopted_at AS pet_adopted_at,
+                    p.created_at AS pet_created_at
+                FROM {gifts_table} g
+                LEFT JOIN public.v2_profiles sp ON sp.user_id = g.sender_id
+                LEFT JOIN public.v2_profiles rp ON rp.user_id = g.recipient_id
+                LEFT JOIN public.v2_pets p ON p.id = g.pet_id
+                WHERE g.id = %s
+                """,
+                (new_gift_id,),
+            )
+            gift_full = fetch_one_dict(cur)
+            assert gift_full is not None
+
+    recipient_name = str(recipient_row.get("display_name") or "").strip() or "that player"
+    thank_you_str = (
+        f" (with {payload.coin_thank_you} Coin thank-you)"
+        if payload.coin_thank_you > 0
+        else " (Free Gift)"
+    )
+    return {
+        "gift": _format_gift_row(gift_full),
+        "message": (
+            f"Gift sent! {pet_row['name']} (#{serial_num:04d}) holds your slot for up to 48 hours "
+            f"while waiting for {recipient_name} to accept{thank_you_str}."
+        ),
+    }
+
+
+@app.post("/gifts/{gift_id}/accept", tags=["Gifts"])
+def accept_companion_gift(
+    gift_id: int,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Atomically accept a pending gift after enforcing 48h expiry, 8-pet cap, 8-day cooldown & Main Pet Love gate."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            gifts_table = _resolve_gifts_table(cur)
+            if not gifts_table:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Companion gifting is not ready yet.",
+                )
+
+            _expire_stale_gifts(cur)
+            cur.execute(
+                f"SELECT * FROM {gifts_table} WHERE id = %s FOR UPDATE",
+                (gift_id,),
+            )
+            gift_row = fetch_one_dict(cur)
+            if gift_row is None or str(gift_row["recipient_id"]) != owner_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="That gift offer was not found in your inbox.",
+                )
+            if gift_row["status"] == "expired":
+                raise HTTPException(
+                    status_code=status.HTTP_410_GONE,
+                    detail="This gift offer expired after 48 hours and returned to the sender.",
+                )
+            if gift_row["status"] != "pending":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"This gift offer has already been {gift_row['status']}.",
+                )
+
+            sender_id = str(gift_row["sender_id"])
+            recipient_id = owner_id
+            pet_id = int(gift_row["pet_id"])
+            coin_thank_you = max(0, int(gift_row.get("coin_thank_you") or 0))
+
+            ensure_profile(cur, sender_id)
+            ensure_profile(cur, recipient_id)
+            first_uid, second_uid = sorted([sender_id, recipient_id])
+            cur.execute("SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE", (first_uid,))
+            p_first = fetch_one_dict(cur)
+            cur.execute("SELECT * FROM public.v2_profiles WHERE user_id = %s FOR UPDATE", (second_uid,))
+            p_second = fetch_one_dict(cur)
+            assert p_first is not None and p_second is not None
+
+            sender_profile = p_first if first_uid == sender_id else p_second
+            recipient_profile = p_first if first_uid == recipient_id else p_second
+
+            # Enforce recipient's strict adoption rules: 8-pet cap, 8-day cooldown & Main Pet Love >= N!
+            recipient_elig = evaluate_adoption_eligibility(cur, recipient_id, recipient_profile)
+            if not recipient_elig["can_adopt"]:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Cannot accept gift yet: " + " ".join(recipient_elig["blocking_reasons"]),
+                )
+            recipient_is_first_pet = recipient_elig["owned_count"] == 0
+
+            cur.execute(
+                "SELECT * FROM public.v2_pets WHERE id = %s AND owner_id = %s FOR UPDATE",
+                (pet_id, sender_id),
+            )
+            pet_row = fetch_one_dict(cur)
+            if pet_row is None:
+                cur.execute(
+                    f"UPDATE {gifts_table} SET status = 'cancelled', resolved_at = now() WHERE id = %s",
+                    (gift_id,),
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This companion is no longer available from the sender.",
+                )
+
+            # Verify sender won't be left with 0 companions
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM public.v2_pets WHERE owner_id = %s",
+                (sender_id,),
+            )
+            if int((fetch_one_dict(cur) or {}).get("cnt", 0)) <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This companion is currently the sender's only companion and cannot be transferred.",
+                )
+
+            updated_recipient_profile = recipient_profile
+            if coin_thank_you > 0:
+                recipient_coins = int(recipient_profile.get("lucky_coins") or 0)
+                if recipient_coins < coin_thank_you:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"You need {coin_thank_you} Golden Coins for the thank-you offering, "
+                            f"and you currently have {recipient_coins}."
+                        ),
+                    )
+                if _has_v2_3_1_profile_columns(cur):
+                    cur.execute(
+                        """
+                        UPDATE public.v2_profiles
+                        SET lucky_coins = lucky_coins - %s,
+                            last_adoption_at = now()
+                        WHERE user_id = %s
+                        RETURNING *
+                        """,
+                        (coin_thank_you, recipient_id),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        UPDATE public.v2_profiles
+                        SET lucky_coins = lucky_coins - %s
+                        WHERE user_id = %s
+                        RETURNING *
+                        """,
+                        (coin_thank_you, recipient_id),
+                    )
+                updated_recipient_profile = fetch_one_dict(cur)
+                assert updated_recipient_profile is not None
+
+                cur.execute(
+                    """
+                    UPDATE public.v2_profiles
+                    SET lucky_coins = lucky_coins + %s
+                    WHERE user_id = %s
+                    """,
+                    (coin_thank_you, sender_id),
+                )
+            elif _has_v2_3_1_profile_columns(cur):
+                cur.execute(
+                    """
+                    UPDATE public.v2_profiles
+                    SET last_adoption_at = now()
+                    WHERE user_id = %s
+                    RETURNING *
+                    """,
+                    (recipient_id,),
+                )
+                updated_recipient_profile = fetch_one_dict(cur)
+                assert updated_recipient_profile is not None
+
+            # Clear previous owner's private memories, chats & care logs before ownership transfer
+            cur.execute("DELETE FROM public.v2_owner_facts WHERE pet_id = %s", (pet_id,))
+            cur.execute("DELETE FROM public.v2_pet_messages WHERE pet_id = %s", (pet_id,))
+            cur.execute("DELETE FROM public.v2_care_logs WHERE pet_id = %s", (pet_id,))
+
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM public.v2_pets WHERE owner_id = %s AND is_active = TRUE",
+                (recipient_id,),
+            )
+            recipient_has_active = int((fetch_one_dict(cur) or {}).get("cnt", 0)) > 0
+            was_sender_active = bool(pet_row["is_active"])
+            was_sender_main = bool(pet_row.get("is_main_pet", False))
+
+            if _has_v2_3_1_love_columns(cur):
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET owner_id = %s,
+                        is_active = %s,
+                        is_main_pet = %s,
+                        is_favorite = FALSE,
+                        love_score = %s,
+                        last_interaction_at = now(),
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING *
+                    """,
+                    (recipient_id, not recipient_has_active, recipient_is_first_pet, DEFAULT_LOVE_SCORE, pet_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET owner_id = %s,
+                        is_active = %s,
+                        is_favorite = FALSE,
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING *
+                    """,
+                    (recipient_id, not recipient_has_active, pet_id),
+                )
+            transferred_pet = fetch_one_dict(cur)
+            assert transferred_pet is not None
+
+            # Auto-promote sender's highest-Love remaining pet as Main Pet if they gifted their Main Pet
+            if was_sender_main:
+                _ensure_owner_has_main_pet(cur, sender_id)
+
+            if was_sender_active:
+                cur.execute(
+                    """
+                    SELECT id FROM public.v2_pets
+                    WHERE owner_id = %s
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 1
+                    """,
+                    (sender_id,),
+                )
+                sender_next = fetch_one_dict(cur)
+                if sender_next is not None:
+                    cur.execute(
+                        "UPDATE public.v2_pets SET is_active = TRUE WHERE id = %s AND owner_id = %s",
+                        (int(sender_next["id"]), sender_id),
+                    )
+
+            sender_name = str(sender_profile.get("display_name") or "").strip() or "a fellow player"
+            serial_num = max(1, int(transferred_pet.get("catalog_serial") or transferred_pet.get("combo_id") or 1))
+            cur.execute(
+                """
+                INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
+                VALUES (%s, %s, 'gift_received', 0, %s)
+                """,
+                (
+                    pet_id,
+                    recipient_id,
+                    f"Welcomed {transferred_pet['name']} (#{serial_num:04d}) passed on by {sender_name}!",
+                ),
+            )
+
+            welcome_text = build_welcome_message(transferred_pet)
+            cur.execute(
+                """
+                INSERT INTO public.v2_pet_messages (
+                    pet_id, owner_id, role, content, used_fallback, saved_fact_id
+                )
+                VALUES (%s, %s, 'pet', %s, FALSE, NULL)
+                """,
+                (pet_id, recipient_id, welcome_text),
+            )
+
+            cur.execute(
+                f"""
+                UPDATE {gifts_table}
+                SET status = 'accepted', resolved_at = now()
+                WHERE id = %s
+                """,
+                (gift_id,),
+            )
+            new_elig = evaluate_adoption_eligibility(cur, recipient_id, updated_recipient_profile)
+
+    formatted_profile = _format_profile_response(updated_recipient_profile)
+    coin_msg = f" (sent {coin_thank_you} Coin thank-you)" if coin_thank_you > 0 else ""
+    return {
+        "accepted": True,
+        "gift_id": gift_id,
+        "pet": enrich_pet_row(transferred_pet),
+        "profile": formatted_profile["profile"],
+        "adoption_eligibility": new_elig,
+        "message": (
+            f"Welcome home, {transferred_pet['name']} (#{serial_num:04d})! "
+            f"Gift from {sender_name} accepted{coin_msg}."
+        ),
+    }
+
+
+@app.post("/gifts/{gift_id}/decline", tags=["Gifts"])
+def decline_companion_gift(
+    gift_id: int,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Decline an incoming gift offer, returning the companion cleanly to the sender."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            gifts_table = _resolve_gifts_table(cur)
+            if not gifts_table:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pending gift not found.")
+            _expire_stale_gifts(cur)
+            cur.execute(
+                f"""
+                UPDATE {gifts_table}
+                SET status = 'declined', resolved_at = now()
+                WHERE id = %s AND recipient_id = %s AND status = 'pending'
+                RETURNING id, pet_id
+                """,
+                (gift_id, owner_id),
+            )
+            updated = fetch_one_dict(cur)
+            if updated is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Pending gift offer not found.",
+                )
+
+    return {
+        "declined": True,
+        "gift_id": int(updated["id"]),
+        "message": "Gift offer declined — the companion stays safe with their owner.",
+    }
+
+
+@app.post("/gifts/{gift_id}/cancel", tags=["Gifts"])
+def cancel_companion_gift(
+    gift_id: int,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Cancel an outgoing pending gift offer so the companion is unlocked again."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            gifts_table = _resolve_gifts_table(cur)
+            if not gifts_table:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pending outgoing gift not found.")
+            _expire_stale_gifts(cur)
+            cur.execute(
+                f"""
+                UPDATE {gifts_table}
+                SET status = 'cancelled', resolved_at = now()
+                WHERE id = %s AND sender_id = %s AND status = 'pending'
+                RETURNING id, pet_id
+                """,
+                (gift_id, owner_id),
+            )
+            updated = fetch_one_dict(cur)
+            if updated is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Pending outgoing gift not found.",
+                )
+
+    return {
+        "cancelled": True,
+        "gift_id": int(updated["id"]),
+        "message": "Gift offer cancelled — your companion is unlocked again.",
     }
