@@ -6,6 +6,7 @@
 -- If upgrading an existing v2.1 / v2.2 database, run:
 --   1) `backend/migrations/v2_2_phase1.sql`
 --   2) `backend/migrations/v2_2_phase2.sql`
+--   3) `backend/migrations/v2_2_phase4.sql`
 --
 -- Security / RLS Note:
 --   Row Level Security (RLS) is intentionally left disabled by default because
@@ -183,3 +184,66 @@ create trigger trg_v2_owner_facts_updated_at
 before update on public.v2_owner_facts
 for each row
 execute function public.v2_set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 9. Phase 4 Fortune World Social Tables (Plazas, Friendships, Boards, Reports)
+-- -----------------------------------------------------------------------------
+create table if not exists public.v2_plaza_messages (
+    id bigint generated always as identity primary key,
+    plaza_id text not null,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    display_name text not null default '',
+    avatar_config jsonb not null default '{}'::jsonb,
+    pet_snapshot jsonb not null default '{}'::jsonb,
+    content text not null check (char_length(trim(content)) between 1 and 500),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.v2_pet_friendships (
+    id bigint generated always as identity primary key,
+    user_a uuid not null references auth.users(id) on delete cascade,
+    user_b uuid not null references auth.users(id) on delete cascade,
+    pet_a_id bigint references public.v2_pets(id) on delete set null,
+    pet_b_id bigint references public.v2_pets(id) on delete set null,
+    last_matched_date date,
+    total_matches integer not null default 0 check (total_matches >= 0),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    constraint v2_pet_friendships_distinct_users check (user_a <> user_b),
+    constraint v2_pet_friendships_pair_unique unique (user_a, user_b)
+);
+
+create table if not exists public.v2_board_posts (
+    id bigint generated always as identity primary key,
+    plaza_id text not null,
+    board_type text not null check (board_type in ('wishing', 'fortune')),
+    user_id uuid not null references auth.users(id) on delete cascade,
+    is_anonymous boolean not null default false,
+    display_name text not null default '',
+    category text not null default 'General',
+    content text not null check (char_length(trim(content)) between 1 and 400),
+    networking_snapshot jsonb not null default '{}'::jsonb,
+    report_count integer not null default 0 check (report_count >= 0),
+    is_hidden boolean not null default false,
+    fulfilled_by_count integer not null default 0 check (fulfilled_by_count >= 0),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.v2_board_reports (
+    id bigint generated always as identity primary key,
+    post_id bigint not null references public.v2_board_posts(id) on delete cascade,
+    reporter_id uuid not null references auth.users(id) on delete cascade,
+    reason text not null default 'Suspicious or unsafe content' check (char_length(trim(reason)) between 1 and 200),
+    created_at timestamptz not null default now(),
+    constraint v2_board_reports_unique_reporter unique (post_id, reporter_id)
+);
+
+create table if not exists public.v2_board_blessings (
+    id bigint generated always as identity primary key,
+    post_id bigint not null references public.v2_board_posts(id) on delete cascade,
+    sender_id uuid not null references auth.users(id) on delete cascade,
+    sender_display_name text not null default 'Kind Keeper',
+    message text not null default 'Sending warm wishes and good timing!' check (char_length(trim(message)) between 1 and 200),
+    created_at timestamptz not null default now(),
+    constraint v2_board_blessings_unique_sender unique (post_id, sender_id)
+);

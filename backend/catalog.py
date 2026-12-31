@@ -560,48 +560,175 @@ _WISHING_BOWL_WEIGHTS: dict[str, int] = {
     "primary_trait": 8,
 }
 
-# Custom User Avatar Builder options (matching pet renderer kawaii ink style)
-AVATAR_OPTIONS: dict[str, list[dict[str, str]]] = {
+# Custom User Avatar Builder options (v2.2 Kawaii Cartoon Overhaul — gender-specific presets)
+AVATAR_OPTIONS: dict[str, Any] = {
     "gender": [
         {"key": "female", "label": "Female ♀"},
         {"key": "male", "label": "Male ♂"},
     ],
-    "skin_tone": [
-        {"key": "porcelain", "label": "Porcelain Ivory", "hex": "#FDE8D7", "shadow_hex": "#EBC8AE"},
-        {"key": "warm_peach", "label": "Warm Peach", "hex": "#F6CFAF", "shadow_hex": "#DDA882"},
-        {"key": "golden_honey", "label": "Golden Tan", "hex": "#DFAD7C", "shadow_hex": "#C18A56"},
-        {"key": "caramel", "label": "Caramel Bronze", "hex": "#B5794C", "shadow_hex": "#925B34"},
-        {"key": "espresso", "label": "Deep Espresso", "hex": "#7A4B31", "shadow_hex": "#593420"},
+    "skinTone": [
+        {"key": "porcelain", "label": "Porcelain Ivory", "hex": "#FDE8D7", "shadow_hex": "#EAC4A9", "highlight_hex": "#FFF5EC"},
+        {"key": "warm_peach", "label": "Warm Peach", "hex": "#F6CFAF", "shadow_hex": "#DDA47D", "highlight_hex": "#FFE4CE"},
+        {"key": "golden_tan", "label": "Golden Tan", "hex": "#DFAD7C", "shadow_hex": "#BE8550", "highlight_hex": "#F1C89E"},
+        {"key": "caramel", "label": "Caramel Bronze", "hex": "#B5794C", "shadow_hex": "#8F562E", "highlight_hex": "#CF956A"},
+        {"key": "espresso", "label": "Deep Espresso", "hex": "#7A4B31", "shadow_hex": "#57311D", "highlight_hex": "#966144"},
     ],
-    "hairstyle": [
-        {"key": "classic_bob", "label": "Classic Bob", "hex": "#2D2A32"},
-        {"key": "flowing_long", "label": "Flowing Long", "hex": "#4A3228"},
-        {"key": "spiky_short", "label": "Spiky Short", "hex": "#1F2937"},
-        {"key": "cozy_bun", "label": "Cozy Top Bun", "hex": "#5C3A21"},
-        {"key": "wavy_part", "label": "Wavy Side Part", "hex": "#6B4423"},
-        {"key": "twin_puffs", "label": "Twin Puffs", "hex": "#3B2847"},
-    ],
-    "attire": [
-        {"key": "hoodie", "label": "Sanctuary Hoodie", "hex": "#10B981", "accent_hex": "#F59E0B"},
-        {"key": "haori", "label": "Lucky Haori", "hex": "#1E3A8A", "accent_hex": "#FBBF24"},
-        {"key": "blazer", "label": "Smart Blazer", "hex": "#334155", "accent_hex": "#F8FAFC"},
-        {"key": "sweater", "label": "Cozy Sweater", "hex": "#F472B6", "accent_hex": "#FFFBEB"},
-        {"key": "batik", "label": "Nusantara Batik", "hex": "#B45309", "accent_hex": "#FDE68A"},
-    ],
-    "accessory": [
+    "eyewear": [
         {"key": "none", "label": "None"},
-        {"key": "glasses", "label": "Round Glasses"},
-        {"key": "cap", "label": "Sanctuary Cap"},
-        {"key": "scarf", "label": "Lucky Scarf"},
+        {"key": "retro_round", "label": "Retro Round Glasses"},
+        {"key": "clear_frames", "label": "Cute Clear Frames"},
+        {"key": "wire_rim", "label": "Stylish Wire-Rim"},
+        {"key": "half_rim", "label": "Half-Rim Browline"},
+        {"key": "tinted_shades", "label": "Cool Tinted Shades"},
     ],
+    "byGender": {
+        "male": {
+            "hairstyle": [
+                {"key": "comma_hair", "label": "Soft K-Pop Comma Hair"},
+                {"key": "wolf_cut", "label": "Fluffy Wolf Cut"},
+                {"key": "curtain_bangs", "label": "Textured Curtain Bangs"},
+                {"key": "side_swept_crop", "label": "Handsome Side-Swept Crop"},
+                {"key": "messy_shaggy", "label": "Cute Messy Shaggy"},
+                {"key": "quiff_undercut", "label": "Neat Quiff Undercut"},
+            ],
+            "hairColor": [
+                {"key": "espresso_black", "label": "Espresso Black", "hex": "#2C2729", "shadow_hex": "#1A1618", "highlight_hex": "#554D52"},
+                {"key": "warm_chestnut", "label": "Warm Chestnut", "hex": "#6E422C", "shadow_hex": "#4D2B1B", "highlight_hex": "#9B674B"},
+                {"key": "ash_mocha", "label": "Ash Mocha", "hex": "#6A5A52", "shadow_hex": "#4B3E38", "highlight_hex": "#96847B"},
+                {"key": "silver_slate", "label": "Soft Silver Slate", "hex": "#8F9AA8", "shadow_hex": "#647080", "highlight_hex": "#C3CCD6"},
+                {"key": "honey_brown", "label": "Honey Brown", "hex": "#A5703E", "shadow_hex": "#7B4E24", "highlight_hex": "#D09D68"},
+                {"key": "midnight_navy", "label": "Midnight Navy", "hex": "#283655", "shadow_hex": "#182238", "highlight_hex": "#4B608C"},
+            ],
+            "attire": [
+                {"key": "varsity_jacket", "label": "Lucky Varsity Jacket"},
+                {"key": "smart_blazer", "label": "Smart Casual Blazer"},
+                {"key": "knit_overshirt", "label": "Cozy Knit Overshirt"},
+                {"key": "zip_hoodie", "label": "Streetwear Zip Hoodie"},
+                {"key": "batik_shirt", "label": "Modern Nusantara Batik Shirt"},
+                {"key": "cardigan_vest", "label": "Preppy Cardigan Vest"},
+            ],
+            "attireColor": [
+                {"key": "royal_navy", "label": "Royal Navy", "hex": "#264273", "shadow_hex": "#1A2F54", "accent_hex": "#F6C85F"},
+                {"key": "forest_sage", "label": "Forest Sage", "hex": "#3B7A5D", "shadow_hex": "#285741", "accent_hex": "#FDE68A"},
+                {"key": "imperial_gold", "label": "Imperial Gold", "hex": "#D99B26", "shadow_hex": "#AA7514", "accent_hex": "#FFF8E7"},
+                {"key": "charcoal_slate", "label": "Charcoal Slate", "hex": "#475569", "shadow_hex": "#2E3847", "accent_hex": "#E2E8F0"},
+                {"key": "terracotta_brick", "label": "Terracotta Brick", "hex": "#C45B3F", "shadow_hex": "#963E28", "accent_hex": "#FDE8D0"},
+                {"key": "crisp_cream", "label": "Crisp Cream", "hex": "#EFE6D4", "shadow_hex": "#D5C7AE", "accent_hex": "#2D4A6E"},
+            ],
+            "headgear": [
+                {"key": "none", "label": "None"},
+                {"key": "neko_ears", "label": "Neko Cat Ears"},
+                {"key": "sanctuary_cap", "label": "Sanctuary Cap"},
+                {"key": "lucky_scarf", "label": "Lucky Scarf"},
+                {"key": "sporty_bandana", "label": "Sporty Bandana"},
+                {"key": "fisherman_beanie", "label": "Cozy Fisherman Beanie"},
+            ],
+        },
+        "female": {
+            "hairstyle": [
+                {"key": "airy_long", "label": "Airy Layered Long"},
+                {"key": "wavy_bob", "label": "Fluffy Wavy Bob"},
+                {"key": "half_up_ribbon", "label": "Half-Up Ribbon Waves"},
+                {"key": "high_twin_tails", "label": "Cute High Twin Tails"},
+                {"key": "korean_lob", "label": "Pretty Korean Lob"},
+                {"key": "braided_ponytail", "label": "Side-Swept Braided Ponytail"},
+            ],
+            "hairColor": [
+                {"key": "cocoa_black", "label": "Soft Cocoa Black", "hex": "#332B2E", "shadow_hex": "#1F191C", "highlight_hex": "#61555A"},
+                {"key": "caramel_milk_tea", "label": "Caramel Milk Tea", "hex": "#B68356", "shadow_hex": "#8C5E36", "highlight_hex": "#DFB388"},
+                {"key": "rose_brown", "label": "Rose Brown", "hex": "#8E545A", "shadow_hex": "#65353B", "highlight_hex": "#BE8288"},
+                {"key": "honey_gold", "label": "Honey Gold", "hex": "#D5A353", "shadow_hex": "#A87A30", "highlight_hex": "#F5CE86"},
+                {"key": "lavender_ash", "label": "Lavender Ash", "hex": "#8C82A6", "shadow_hex": "#645B7D", "highlight_hex": "#BDB4D4"},
+                {"key": "berry_plum", "label": "Berry Plum", "hex": "#6B3654", "shadow_hex": "#482037", "highlight_hex": "#9C5D82"},
+            ],
+            "attire": [
+                {"key": "academy_cardigan", "label": "Kawaii Academy Cardigan"},
+                {"key": "cropped_hoodie", "label": "Pastel Cropped Hoodie"},
+                {"key": "puff_blouse", "label": "Puff-Sleeve Sanctuary Blouse"},
+                {"key": "tailored_blazer", "label": "Chic Tailored Blazer"},
+                {"key": "kebaya_batik", "label": "Modern Nusantara Kebaya/Batik"},
+                {"key": "sweater_vest", "label": "Cute Knit Sweater Vest"},
+            ],
+            "attireColor": [
+                {"key": "blossom_pink", "label": "Blossom Pink", "hex": "#F28FB0", "shadow_hex": "#D6678D", "accent_hex": "#FFFDF7"},
+                {"key": "buttercream_gold", "label": "Buttercream Gold", "hex": "#F2C96B", "shadow_hex": "#D4A440", "accent_hex": "#FFFBEB"},
+                {"key": "sage_mint", "label": "Sage Mint", "hex": "#7BC4A4", "shadow_hex": "#529C7D", "accent_hex": "#FFFDF7"},
+                {"key": "sky_lavender", "label": "Sky Lavender", "hex": "#A59CE3", "shadow_hex": "#7D73C4", "accent_hex": "#FEF3C7"},
+                {"key": "crimson_berry", "label": "Crimson Berry", "hex": "#C94563", "shadow_hex": "#9B2B45", "accent_hex": "#FDE68A"},
+                {"key": "ivory_pearl", "label": "Ivory Pearl", "hex": "#F5EFE3", "shadow_hex": "#DDD2BF", "accent_hex": "#E07A96"},
+            ],
+            "headgear": [
+                {"key": "none", "label": "None"},
+                {"key": "neko_ears", "label": "Neko Cat Ears"},
+                {"key": "sanctuary_beret", "label": "Sanctuary Beret"},
+                {"key": "blossom_clip", "label": "Blossom Hair Clip / Bow"},
+                {"key": "lucky_scarf", "label": "Lucky Scarf"},
+                {"key": "pastel_beanie", "label": "Pastel Knit Beanie"},
+            ],
+        },
+    },
 }
 
-DEFAULT_AVATAR_CONFIG: dict[str, str] = {
-    "gender": "female",
-    "skin_tone": "warm_peach",
-    "hairstyle": "classic_bob",
-    "attire": "hoodie",
-    "accessory": "none",
+DEFAULT_AVATAR_CONFIG_BY_GENDER: dict[str, dict[str, str]] = {
+    "female": {
+        "gender": "female",
+        "skinTone": "warm_peach",
+        "hairstyle": "airy_long",
+        "hairColor": "cocoa_black",
+        "attire": "academy_cardigan",
+        "attireColor": "blossom_pink",
+        "eyewear": "none",
+        "headgear": "none",
+    },
+    "male": {
+        "gender": "male",
+        "skinTone": "warm_peach",
+        "hairstyle": "comma_hair",
+        "hairColor": "espresso_black",
+        "attire": "varsity_jacket",
+        "attireColor": "royal_navy",
+        "eyewear": "none",
+        "headgear": "none",
+    },
+}
+DEFAULT_AVATAR_CONFIG: dict[str, str] = dict(DEFAULT_AVATAR_CONFIG_BY_GENDER["female"])
+
+_LEGACY_SKIN_MAP: dict[str, str] = {
+    "golden_honey": "golden_tan",
+}
+_LEGACY_HAIR_MAP: dict[str, dict[str, str]] = {
+    "female": {
+        "classic_bob": "wavy_bob",
+        "flowing_long": "airy_long",
+        "spiky_short": "wavy_bob",
+        "cozy_bun": "half_up_ribbon",
+        "wavy_part": "korean_lob",
+        "twin_puffs": "high_twin_tails",
+    },
+    "male": {
+        "classic_bob": "curtain_bangs",
+        "flowing_long": "wolf_cut",
+        "spiky_short": "messy_shaggy",
+        "cozy_bun": "quiff_undercut",
+        "wavy_part": "comma_hair",
+        "twin_puffs": "side_swept_crop",
+    },
+}
+_LEGACY_ATTIRE_MAP: dict[str, dict[str, str]] = {
+    "female": {
+        "hoodie": "cropped_hoodie",
+        "haori": "academy_cardigan",
+        "blazer": "tailored_blazer",
+        "sweater": "sweater_vest",
+        "batik": "kebaya_batik",
+    },
+    "male": {
+        "hoodie": "zip_hoodie",
+        "haori": "varsity_jacket",
+        "blazer": "smart_blazer",
+        "sweater": "knit_overshirt",
+        "batik": "batik_shirt",
+    },
 }
 
 NETWORKING_GOALS: tuple[str, ...] = (
@@ -612,22 +739,291 @@ NETWORKING_GOALS: tuple[str, ...] = (
     "Good Vibes Only",
 )
 
-# 13 SEA & East Asia Regions for the Fortune World preview map (wired live in Phase 4)
+# 13 SEA & East Asia Fortune World Plaza Rooms (Original Overworld Map Landmarks)
 FORTUNE_WORLD_COUNTRIES: tuple[dict[str, Any], ...] = (
-    {"code": "MY", "name": "Malaysia", "hub": "Kuala Lumpur & Penang", "flag": "🇲🇾", "x": 38, "y": 76},
-    {"code": "SG", "name": "Singapore", "hub": "Marina & Tiong Bahru", "flag": "🇸🇬", "x": 42, "y": 82},
-    {"code": "ID", "name": "Indonesia", "hub": "Jakarta & Bali", "flag": "🇮🇩", "x": 50, "y": 88},
-    {"code": "TH", "name": "Thailand", "hub": "Bangkok & Chiang Mai", "flag": "🇹🇭", "x": 35, "y": 58},
-    {"code": "VN", "name": "Vietnam", "hub": "Ho Chi Minh & Hanoi", "flag": "🇻🇳", "x": 46, "y": 56},
-    {"code": "PH", "name": "Philippines", "hub": "Manila & Cebu", "flag": "🇵🇭", "x": 63, "y": 64},
-    {"code": "BN", "name": "Brunei", "hub": "Bandar Seri Begawan", "flag": "🇧🇳", "x": 55, "y": 76},
-    {"code": "KH", "name": "Cambodia", "hub": "Phnom Penh", "flag": "🇰🇭", "x": 41, "y": 63},
-    {"code": "CN", "name": "China", "hub": "Shanghai & Chengdu", "flag": "🇨🇳", "x": 51, "y": 32},
-    {"code": "HK", "name": "Hong Kong", "hub": "Kowloon & Central", "flag": "🇭🇰", "x": 55, "y": 46},
-    {"code": "TW", "name": "Taiwan", "hub": "Taipei & Tainan", "flag": "🇹🇼", "x": 64, "y": 45},
-    {"code": "KR", "name": "South Korea", "hub": "Seoul & Busan", "flag": "🇰🇷", "x": 72, "y": 29},
-    {"code": "JP", "name": "Japan", "hub": "Tokyo & Kyoto", "flag": "🇯🇵", "x": 84, "y": 31},
+    {
+        "id": "malaysia",
+        "code": "MY",
+        "name": "Malaysia",
+        "landmark": "Kek Lok Si Pagoda",
+        "hub": "Kek Lok Si Pagoda · Penang & KL",
+        "ambience": "Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.",
+        "flag": "🇲🇾",
+        "x": 30,
+        "y": 73,
+        "accent_hex": "#F59E0B",
+    },
+    {
+        "id": "singapore",
+        "code": "SG",
+        "name": "Singapore",
+        "landmark": "Merlion Fountain",
+        "hub": "Merlion Fountain · Marina Bay",
+        "ambience": "Sparkling waterfront breeze, garden walkways, and bustling crossroads energy.",
+        "flag": "🇸🇬",
+        "x": 34,
+        "y": 81,
+        "accent_hex": "#0EA5E9",
+    },
+    {
+        "id": "indonesia",
+        "code": "ID",
+        "name": "Indonesia",
+        "landmark": "Tirta Empul Spring",
+        "hub": "Tirta Empul Spring · Bali & Nusantara",
+        "ambience": "Clear mountain courtyard springs, frangipani blossoms, and calm renewal.",
+        "flag": "🇮🇩",
+        "x": 45,
+        "y": 89,
+        "accent_hex": "#10B981",
+    },
+    {
+        "id": "thailand",
+        "code": "TH",
+        "name": "Thailand",
+        "landmark": "Erawan Shrine",
+        "hub": "Erawan Shrine · Bangkok",
+        "ambience": "Golden jasmine garlands, warm evening lamps, and joyful city rhythm.",
+        "flag": "🇹🇭",
+        "x": 27,
+        "y": 54,
+        "accent_hex": "#EAB308",
+    },
+    {
+        "id": "philippines",
+        "code": "PH",
+        "name": "Philippines",
+        "landmark": "Binondo Arch",
+        "hub": "Binondo Arch · Manila",
+        "ambience": "Festive crimson arches, friendly street food lanes, and generous smiles.",
+        "flag": "🇵🇭",
+        "x": 63,
+        "y": 63,
+        "accent_hex": "#EF4444",
+    },
+    {
+        "id": "vietnam",
+        "code": "VN",
+        "name": "Vietnam",
+        "landmark": "Hoan Kiem Tower",
+        "hub": "Hoan Kiem Tower · Hanoi",
+        "ambience": "Jade lakeside reflections, willow breezes, and timeless tortoise legends.",
+        "flag": "🇻🇳",
+        "x": 44,
+        "y": 52,
+        "accent_hex": "#16A34A",
+    },
+    {
+        "id": "japan",
+        "code": "JP",
+        "name": "Japan",
+        "landmark": "Gotokuji Temple",
+        "hub": "Gotokuji Temple · Tokyo",
+        "ambience": "Rows of serene Maneki-neko charms nestled beneath whispering cedar trees.",
+        "flag": "🇯🇵",
+        "x": 86,
+        "y": 29,
+        "accent_hex": "#EC4899",
+    },
+    {
+        "id": "south_korea",
+        "code": "KR",
+        "name": "South Korea",
+        "landmark": "Namsan Wish Locks",
+        "hub": "Namsan Wish Locks · Seoul",
+        "ambience": "Panoramic hilltop terraces lined with colorful keepsake wish padlocks.",
+        "flag": "🇰🇷",
+        "x": 72,
+        "y": 27,
+        "accent_hex": "#6366F1",
+    },
+    {
+        "id": "taiwan",
+        "code": "TW",
+        "name": "Taiwan",
+        "landmark": "Jiufen Lantern Alley",
+        "hub": "Jiufen Lantern Alley · New Taipei",
+        "ambience": "Misty mountainside stone steps glowing softly with warm tea-house lanterns.",
+        "flag": "🇹🇼",
+        "x": 65,
+        "y": 44,
+        "accent_hex": "#F97316",
+    },
+    {
+        "id": "hong_kong",
+        "code": "HK",
+        "name": "Hong Kong",
+        "landmark": "Wong Tai Sin Garden",
+        "hub": "Wong Tai Sin Garden · Kowloon",
+        "ambience": "Koi bridges, pavilions, and bright harbor energy where good wishes gather.",
+        "flag": "🇭🇰",
+        "x": 54,
+        "y": 44,
+        "accent_hex": "#DC2626",
+    },
+    {
+        "id": "china",
+        "code": "CN",
+        "name": "China",
+        "landmark": "Temple of Heaven",
+        "hub": "Temple of Heaven · Beijing",
+        "ambience": "Azure-roofed circular halls, cypress parks, and peaceful morning tai chi.",
+        "flag": "🇨🇳",
+        "x": 52,
+        "y": 24,
+        "accent_hex": "#2563EB",
+    },
+    {
+        "id": "brunei",
+        "code": "BN",
+        "name": "Brunei",
+        "landmark": "Kampong Ayer",
+        "hub": "Kampong Ayer · Bandar Seri Begawan",
+        "ambience": "Golden-hour river walkways, stilt boardwalks, and calm Borneo hospitality.",
+        "flag": "🇧🇳",
+        "x": 51,
+        "y": 75,
+        "accent_hex": "#D97706",
+    },
+    {
+        "id": "cambodia",
+        "code": "KH",
+        "name": "Cambodia",
+        "landmark": "Angkor Lotus Terrace",
+        "hub": "Angkor Lotus Terrace · Siem Reap",
+        "ambience": "Sunlit carved stone terraces overlooking peaceful blooming lotus ponds.",
+        "flag": "🇰🇭",
+        "x": 36,
+        "y": 60,
+        "accent_hex": "#8B5CF6",
+    },
 )
+
+_PLAZA_BY_ID: dict[str, dict[str, Any]] = {
+    entry["id"]: entry for entry in FORTUNE_WORLD_COUNTRIES
+}
+VALID_PLAZA_IDS: tuple[str, ...] = tuple(entry["id"] for entry in FORTUNE_WORLD_COUNTRIES)
+
+WISHING_BOARD_CATEGORIES: tuple[str, ...] = (
+    "Career",
+    "Studies",
+    "Health & Calm",
+    "Family",
+    "Personal Growth",
+    "Good Vibes",
+)
+
+FORTUNE_BOARD_CATEGORIES: tuple[str, ...] = (
+    "Job Lead",
+    "Collaboration",
+    "Mentorship",
+    "Startup / Side Project",
+    "Good News",
+    "Practical Tip",
+)
+
+_COMPLEMENTARY_TRAIT_PAIRS: set[frozenset[str]] = {
+    frozenset({"Prosperous", "Wise"}),
+    frozenset({"Playful", "Bold"}),
+    frozenset({"Loyal", "Gentle"}),
+    frozenset({"Curious", "Charming"}),
+}
+
+
+def get_plaza_info(plaza_id: str) -> dict[str, Any]:
+    """Validate and return metadata for one of the 13 Fortune World plazas."""
+    key = str(plaza_id or "").strip().lower()
+    if key not in _PLAZA_BY_ID:
+        raise ValueError(
+            f"Unknown plaza '{plaza_id}'. Valid plazas: {', '.join(VALID_PLAZA_IDS)}."
+        )
+    return deepcopy(_PLAZA_BY_ID[key])
+
+
+def compute_pet_friend_match(
+    pet_a: dict[str, Any],
+    pet_b: dict[str, Any],
+    profile_a: dict[str, Any] | None = None,
+    profile_b: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Compare two companions' genders, traits, and keeper profiles for Pet-Friend Match.
+
+    Awards exact bond tiers (+13, +18, +26, or +33) + Curious / Charming / Bold trait XP.
+    """
+    gender_a = str(pet_a.get("gender") or "female").strip().lower()
+    gender_b = str(pet_b.get("gender") or "female").strip().lower()
+    species_a = str(pet_a.get("species") or "cat").strip().lower()
+    species_b = str(pet_b.get("species") or "cat").strip().lower()
+    trait_a = normalize_trait_name(pet_a.get("primary_trait"))
+    trait_b = normalize_trait_name(pet_b.get("primary_trait"))
+
+    net_a = sanitize_networking_profile((profile_a or {}).get("networking_profile"))
+    net_b = sanitize_networking_profile((profile_b or {}).get("networking_profile"))
+
+    sparks = 0
+    reasons: list[str] = []
+
+    # Spark 1: Opposite gender charm OR same-species kinship
+    if gender_a != gender_b:
+        sparks += 1
+        reasons.append("Balanced Yin-Yang companion pair (♂ + ♀)")
+    elif species_a == species_b:
+        sparks += 1
+        reasons.append("Same-species sanctuary kinship")
+
+    # Spark 2: Matching or complementary Primary Lucky Traits
+    if trait_a == trait_b:
+        sparks += 1
+        reasons.append(f"Shared {trait_a} lucky trait spark")
+    elif frozenset({trait_a, trait_b}) in _COMPLEMENTARY_TRAIT_PAIRS:
+        sparks += 1
+        reasons.append(f"Complementary {trait_a} + {trait_b} harmony")
+
+    # Spark 3: Keeper profile resonance OR matching active Day/Night rhythm
+    try:
+        period_a = get_species_info(species_a).get("active_period", "day")
+        period_b = get_species_info(species_b).get("active_period", "day")
+    except ValueError:
+        period_a, period_b = "day", "day"
+
+    shared_goal = (
+        net_a["show_on_fortune_world"]
+        and net_b["show_on_fortune_world"]
+        and net_a["networking_goal"] == net_b["networking_goal"]
+    )
+    shared_industry = (
+        bool(net_a["industry"])
+        and bool(net_b["industry"])
+        and net_a["industry"].lower() == net_b["industry"].lower()
+    )
+    if shared_industry:
+        sparks += 1
+        reasons.append(f"Keepers share the {net_a['industry']} field")
+    elif shared_goal:
+        sparks += 1
+        reasons.append(f"Keepers share the '{net_a['networking_goal']}' vibe")
+    elif period_a == period_b or period_a == "balanced" or period_b == "balanced":
+        sparks += 1
+        reasons.append("Matching Day/Night sanctuary rhythm")
+
+    if not reasons:
+        reasons.append("Cheerful new plaza introduction!")
+
+    tier_table: dict[int, tuple[int, str, dict[str, int]]] = {
+        0: (13, "Friendly Hello", {"Curious": 6, "Charming": 6, "Bold": 4}),
+        1: (18, "Warm Harmony", {"Curious": 9, "Charming": 9, "Bold": 6}),
+        2: (26, "Lucky Resonance", {"Curious": 12, "Charming": 12, "Bold": 9}),
+        3: (33, "Golden Soul-Paws", {"Curious": 16, "Charming": 16, "Bold": 12}),
+    }
+    bond_awarded, match_tier, trait_xp = tier_table[min(3, max(0, sparks))]
+
+    return {
+        "bond_awarded": bond_awarded,
+        "match_tier": match_tier,
+        "sparks": sparks,
+        "reasons": reasons,
+        "trait_xp_gains": trait_xp,
+    }
 
 # Grounded, friendly companion name suggestions exposed via GET /catalog/appearances.
 SUGGESTED_NAMES: tuple[dict[str, str], ...] = (
@@ -1097,14 +1493,79 @@ def roll_wishing_bowl_adoption(
 
 
 def sanitize_avatar_config(raw: Any) -> dict[str, str]:
-    """Validate and normalize user avatar config against allowed kawaii builder options."""
+    """Validate & normalize avatar config with gender-specific rules + legacy migration.
+
+    Persists canonical keys:
+      gender, skinTone, hairstyle, hairColor, attire, attireColor, eyewear, headgear
+    Automatically migrates legacy snake_case keys (`skin_tone`, `hair_color`, `attire_color`)
+    and legacy combined `accessory` (`glasses`/`round_glasses`, `cap`/`sanctuary_cap`, `scarf`/`lucky_scarf`).
+    """
     source = raw if isinstance(raw, dict) else {}
-    cleaned: dict[str, str] = {}
-    for field, default_val in DEFAULT_AVATAR_CONFIG.items():
-        valid_keys = {item["key"] for item in AVATAR_OPTIONS[field]}
-        candidate = str(source.get(field, default_val) or default_val).strip().lower()
-        cleaned[field] = candidate if candidate in valid_keys else default_val
-    return cleaned
+    raw_gender = str(source.get("gender") or "female").strip().lower()
+    gender = "male" if raw_gender == "male" else "female"
+
+    defaults = DEFAULT_AVATAR_CONFIG_BY_GENDER[gender]
+    gender_opts = AVATAR_OPTIONS["byGender"][gender]
+
+    # Shared Skin Tone (accepts skinTone or legacy skin_tone + golden_honey -> golden_tan)
+    raw_skin = str(source.get("skinTone") or source.get("skin_tone") or defaults["skinTone"]).strip().lower()
+    raw_skin = _LEGACY_SKIN_MAP.get(raw_skin, raw_skin)
+    valid_skins = {item["key"] for item in AVATAR_OPTIONS["skinTone"]}
+    skin_tone = raw_skin if raw_skin in valid_skins else defaults["skinTone"]
+
+    # Gender-specific Hairstyle
+    raw_hair = str(source.get("hairstyle") or defaults["hairstyle"]).strip().lower()
+    raw_hair = _LEGACY_HAIR_MAP[gender].get(raw_hair, raw_hair)
+    valid_hairs = {item["key"] for item in gender_opts["hairstyle"]}
+    hairstyle = raw_hair if raw_hair in valid_hairs else defaults["hairstyle"]
+
+    # Gender-specific Hair Color
+    raw_hair_col = str(source.get("hairColor") or source.get("hair_color") or defaults["hairColor"]).strip().lower()
+    valid_hair_cols = {item["key"] for item in gender_opts["hairColor"]}
+    hair_color = raw_hair_col if raw_hair_col in valid_hair_cols else defaults["hairColor"]
+
+    # Gender-specific Attire
+    raw_attire = str(source.get("attire") or defaults["attire"]).strip().lower()
+    raw_attire = _LEGACY_ATTIRE_MAP[gender].get(raw_attire, raw_attire)
+    valid_attires = {item["key"] for item in gender_opts["attire"]}
+    attire = raw_attire if raw_attire in valid_attires else defaults["attire"]
+
+    # Gender-specific Attire Color
+    raw_attire_col = str(source.get("attireColor") or source.get("attire_color") or defaults["attireColor"]).strip().lower()
+    valid_attire_cols = {item["key"] for item in gender_opts["attireColor"]}
+    attire_color = raw_attire_col if raw_attire_col in valid_attire_cols else defaults["attireColor"]
+
+    # Split Eyewear & Headgear (with graceful migration of legacy combined `accessory`)
+    raw_eyewear = str(source.get("eyewear") or "").strip().lower()
+    raw_headgear = str(source.get("headgear") or "").strip().lower()
+    legacy_acc = str(source.get("accessory") or "").strip().lower()
+
+    if not raw_eyewear and legacy_acc in ("glasses", "round_glasses", "retro_round"):
+        raw_eyewear = "retro_round"
+    if not raw_headgear and legacy_acc:
+        if legacy_acc in ("cap", "sanctuary_cap"):
+            raw_headgear = "sanctuary_cap" if gender == "male" else "sanctuary_beret"
+        elif legacy_acc in ("scarf", "lucky_scarf"):
+            raw_headgear = "lucky_scarf"
+        elif legacy_acc == "neko_ears":
+            raw_headgear = "neko_ears"
+
+    valid_eyewear = {item["key"] for item in AVATAR_OPTIONS["eyewear"]}
+    valid_headgear = {item["key"] for item in gender_opts["headgear"]}
+
+    eyewear = raw_eyewear if raw_eyewear in valid_eyewear else defaults["eyewear"]
+    headgear = raw_headgear if raw_headgear in valid_headgear else defaults["headgear"]
+
+    return {
+        "gender": gender,
+        "skinTone": skin_tone,
+        "hairstyle": hairstyle,
+        "hairColor": hair_color,
+        "attire": attire,
+        "attireColor": attire_color,
+        "eyewear": eyewear,
+        "headgear": headgear,
+    }
 
 
 def sanitize_networking_profile(raw: Any) -> dict[str, Any]:
@@ -1248,6 +1709,8 @@ def get_catalog_summary() -> dict[str, Any]:
         "avatar_options": deepcopy(AVATAR_OPTIONS),
         "networking_goals": list(NETWORKING_GOALS),
         "fortune_world_countries": [dict(item) for item in FORTUNE_WORLD_COUNTRIES],
+        "wishing_board_categories": list(WISHING_BOARD_CATEGORIES),
+        "fortune_board_categories": list(FORTUNE_BOARD_CATEGORIES),
         "traits": {
             "slot_labels": {
                 "trait_primary": "Coat Color",

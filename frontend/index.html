@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tama-Neko: Lucky Tails Sanctuary</title>
+  <title>Tama-Neko 2 — Kounkaie</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -37,14 +37,14 @@
         <div class="sanctuary-crest">
           <img
             src="assets/logo.jpg"
-            alt="Tama-Neko: Lucky Tails Sanctuary"
+            alt="Tama-Neko 2 — Kounkaie"
             class="header-logo-img"
           >
         </div>
 
         <div class="brand-text">
-          <h1 class="brand-title">Tama-Neko</h1>
-          <p class="brand-subtitle">Lucky Tails Sanctuary</p>
+          <h1 class="brand-title">Tama-Neko 2</h1>
+          <p class="brand-subtitle">Kounkaie</p>
         </div>
 
         <div id="header-active-pill" class="companion-pill hidden" title="Active sanctuary companion">
@@ -169,12 +169,13 @@
           <div class="auth-logo-wrap">
             <img
               src="assets/logo.jpg"
-              alt="Tama-Neko: Lucky Tails Sanctuary"
+              alt="Tama-Neko 2 — Kounkaie"
               class="auth-logo-img"
             >
           </div>
 
-          <h2 class="auth-heading">Welcome to Lucky Tails Sanctuary</h2>
+          <h2 class="auth-heading">Welcome to Tama-Neko 2</h2>
+          <p class="auth-world-subtitle">Kounkaie</p>
           <p class="auth-lead">
             Welcome 12 real-life SEA &amp; East Asia lucky companions via the Wishing Bowl, raise their 8 Lucky Traits across 5 real-time growth stages, and gather rare grounded insights up to Level 88.
           </p>
@@ -195,7 +196,7 @@
                 id="auth-email"
                 type="email"
                 autocomplete="email"
-                placeholder="you@luckytails.dev"
+                placeholder="you@kounkaie.app"
                 required
               >
             </div>
@@ -248,12 +249,11 @@
             <div id="auth-feedback" class="inline-alert hidden" role="alert"></div>
 
             <button id="btn-auth-submit" type="submit" class="rpg-btn rpg-btn-gold rpg-btn-full">
-              Enter Lucky Tails Sanctuary ▶
+              Enter Kounkaie ▶
             </button>
           </form>
 
-          <p id="auth-api-note" class="auth-footer-note">
-            Tama-Neko: Lucky Tails Sanctuary ·
+          <p class="auth-footer-note">
             <button id="btn-footer-legal-modal" type="button" class="link-btn inline-link">
               Terms &amp; Malaysian PDPA Notice
             </button>
@@ -344,7 +344,7 @@
           <!-- Empty Habitat Prompt -->
           <div id="no-pet-stage" class="no-pet-stage hidden">
             <div class="rpg-panel no-pet-card">
-              <span class="pixel-badge badge-emerald">LUCKY TAILS SANCTUARY</span>
+              <span class="pixel-badge badge-emerald">TAMA-NEKO 2 · KOUNKAIE</span>
               <h3>Your Sanctuary Meadow Is Ready!</h3>
               <p>Choose from 12 SEA &amp; East Asia real-life lucky pets and toss Lucky Gold Coins into the Wishing Bowl to welcome your first companion.</p>
               <button id="btn-stage-adopt" type="button" class="rpg-btn rpg-btn-gold">
@@ -633,16 +633,17 @@
       </div>
 
       <!-- =======================================================
-           DASHBOARD 2: FORTUNE WORLD (13-Region Map Preview — Phase 4 Live)
+           DASHBOARD 2: FORTUNE WORLD (13-Country Map & Live Plaza Rooms)
       ======================================================== -->
       <div id="dashboard-world" class="dashboard-pane hidden" aria-label="Fortune World Dashboard">
-        <section class="rpg-panel world-hero-panel">
+        <!-- 2A. 13-Country Overworld Route Map View -->
+        <section id="world-map-view" class="rpg-panel world-hero-panel">
           <div class="world-header-row">
             <div>
-              <span class="pixel-badge badge-emerald">PHASE 4 PREVIEW · 13 SEA &amp; EAST ASIA REGIONS</span>
-              <h2>🌏 Fortune World Plaza &amp; Regional Map</h2>
+              <span class="pixel-badge badge-emerald">🌏 13 SEA &amp; EAST ASIA LANDMARK PLAZAS</span>
+              <h2>Fortune World Overworld Map</h2>
               <p class="world-lead">
-                Explore 13 Southeast &amp; East Asian sanctuary hubs. Live regional plaza chat, noticeboards, and opt-in keeper networking will launch in Phase 4!
+                Click any glowing landmark pin to enter its live Plaza Room — meet online keepers &amp; companions, Pet-Friend Match daily, leave an anonymous Wish, or share opportunities on the Fortune Board!
               </p>
             </div>
             <div id="world-net-status-banner" class="world-net-pill">
@@ -654,37 +655,147 @@
           </div>
 
           <div class="world-map-grid">
-            <div class="world-map-canvas" role="region" aria-label="13-country SEA and East Asia map preview">
-              <div class="world-map-water-label">SEA &amp; EAST ASIA FORTUNE ARCHIPELAGO</div>
+            <div class="world-map-canvas overworld-map-canvas" role="region" aria-label="13-country SEA and East Asia illustrated overworld map">
+              <div id="world-map-svg-layer" class="overworld-svg-layer" aria-hidden="true"></div>
               <div id="world-map-pins" class="world-map-pins"></div>
             </div>
 
             <aside class="world-sidebar">
               <div id="world-selected-region" class="world-region-card">
-                <span class="pixel-badge badge-gold">SELECTED HUB</span>
+                <span class="pixel-badge badge-gold">SELECTED LANDMARK PLAZA</span>
                 <h3 id="world-region-name">🇲🇾 Malaysia</h3>
-                <p id="world-region-hub" class="world-region-sub">Kuala Lumpur &amp; Penang</p>
-                <p class="world-region-desc">
-                  Regional plaza chat, local lucky pet meetups, and community opportunity boards will unlock here in Phase 4.
+                <p id="world-region-hub" class="world-region-sub">Kek Lok Si Pagoda</p>
+                <p id="world-region-ambience" class="world-region-desc">
+                  Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.
                 </p>
+                <div id="world-region-stats" class="world-region-stats">
+                  💬 0 Plaza Chats · 🏮 0 Wishes · 💼 0 Opportunities
+                </div>
+                <button id="btn-enter-plaza" type="button" class="rpg-btn rpg-btn-gold rpg-btn-full">
+                  🚪 Enter Plaza Room ▶
+                </button>
               </div>
 
               <div class="world-preview-card">
                 <div class="world-preview-head">
-                  <strong>💬 Plaza Chat</strong>
-                  <span class="pixel-chip">Phase 4</span>
+                  <strong>🤝 Live Plaza &amp; Pet-Friend Match</strong>
+                  <span class="pixel-badge badge-emerald">LIVE</span>
                 </div>
-                <p>Drop by with your custom avatar &amp; active lucky companion to say hello across 13 regional plazas.</p>
+                <p>See online keepers' avatars &amp; active pets, chat live, inspect opt-in Networking Cards, and Pet-Friend Match once/day for +13 to +33 bond + trait XP!</p>
               </div>
 
               <div class="world-preview-card">
                 <div class="world-preview-head">
-                  <strong>📌 Fortune Boards</strong>
-                  <span class="pixel-chip">Phase 4</span>
+                  <strong>🛡️ 2-Layer Community Safety Shield</strong>
+                  <span class="pixel-badge badge-sky">PROTECTED</span>
                 </div>
-                <p>Browse anti-scam moderated Job, Startup, Friendship, and Mentorship boards shared by opt-in keepers.</p>
+                <p>Plain-text only boards (no URLs, phone numbers, or bank/crypto info), 3 posts/day GMT+8 limit, and automatic hiding at 3 unique community reports.</p>
               </div>
             </aside>
+          </div>
+
+          <!-- Quick Mobile-Friendly 13 Plaza Pills -->
+          <div id="world-plaza-quick-list" class="world-plaza-quick-list" aria-label="Quick select any of the 13 plazas"></div>
+        </section>
+
+        <!-- 2B. Live Landmark Plaza Room (Presence + Public Chat + Dual Boards) -->
+        <section id="world-plaza-view" class="plaza-room-shell hidden" aria-label="Active Fortune World Plaza Room">
+          <!-- Plaza Top Bar -->
+          <div class="rpg-panel plaza-room-header">
+            <div class="plaza-header-left">
+              <button id="btn-exit-plaza" type="button" class="rpg-btn rpg-btn-cream rpg-btn-sm">
+                ← Back to 13-Country Map
+              </button>
+              <div>
+                <h2 id="plaza-room-title" class="plaza-room-title">🇲🇾 Malaysia · Kek Lok Si Pagoda</h2>
+                <p id="plaza-room-ambience" class="plaza-room-sub">Hilltop lantern pagodas and welcoming community spirit.</p>
+              </div>
+            </div>
+            <div class="plaza-header-badges">
+              <span id="plaza-online-count" class="pixel-badge badge-emerald">● 1 Online</span>
+              <span id="plaza-realtime-badge" class="pixel-badge badge-sky">Live Sync</span>
+            </div>
+          </div>
+
+          <!-- Online Visitors Presence Stage (Custom SVG Avatars + Active Pets) -->
+          <div class="rpg-panel plaza-presence-card">
+            <div class="plaza-section-head">
+              <div>
+                <h3>👥 Plaza Visitors Online</h3>
+                <p class="plaza-section-sub">Click any keeper to view their optional Networking Card &amp; send a daily <strong>Pet-Friend Match!</strong></p>
+              </div>
+            </div>
+            <div id="plaza-visitors-grid" class="plaza-visitors-grid"></div>
+          </div>
+
+          <!-- 2-Column Live Plaza Chat + Dual Community Boards -->
+          <div class="plaza-columns-grid">
+            <!-- Left Column: Live Public Plaza Chat -->
+            <section class="rpg-panel plaza-chat-card" aria-label="Public Plaza Chat">
+              <div class="plaza-section-head">
+                <div>
+                  <h3>💬 Public Plaza Chat</h3>
+                  <p class="plaza-section-sub">Plain text only — links, phone numbers &amp; bank details are blocked automatically.</p>
+                </div>
+              </div>
+
+              <div id="plaza-chat-error" class="inline-alert alert-error hidden" role="alert"></div>
+
+              <div id="plaza-chat-messages" class="plaza-chat-scroll" role="log" aria-live="polite">
+                <div class="dialogue-empty">Welcome to the plaza! Say hello to fellow keepers.</div>
+              </div>
+
+              <form id="plaza-chat-form" class="plaza-chat-form">
+                <input
+                  id="plaza-chat-input"
+                  type="text"
+                  maxlength="500"
+                  placeholder="Say hello in this plaza (plain text only)…"
+                  autocomplete="off"
+                  required
+                >
+                <button id="btn-plaza-chat-send" type="submit" class="rpg-btn rpg-btn-gold">
+                  Send ▶
+                </button>
+              </form>
+            </section>
+
+            <!-- Right Column: Anonymous Wishing Board & Fortune Opportunities Board -->
+            <section class="rpg-panel plaza-boards-card" aria-label="Wishing and Fortune Boards">
+              <div class="board-tabs-bar" role="tablist">
+                <button id="btn-board-tab-wishing" type="button" class="board-tab-btn active" role="tab" aria-selected="true">
+                  🏮 Wishing Board (Anonymous)
+                </button>
+                <button id="btn-board-tab-fortune" type="button" class="board-tab-btn" role="tab" aria-selected="false">
+                  💼 Fortune Board (Opportunities)
+                </button>
+              </div>
+
+              <div class="board-meta-strip">
+                <span id="board-daily-quota" class="pixel-badge badge-gold">3 / 3 posts left today (GMT+8)</span>
+                <span id="board-safety-note" class="board-safety-chip">🛡️ 2-Layer Safety Shield · Plain Text Only</span>
+              </div>
+
+              <form id="board-post-form" class="board-post-form" novalidate>
+                <div class="board-form-row">
+                  <select id="board-category-select" aria-label="Post category"></select>
+                  <span id="board-char-count" class="studio-hint">0 / 400</span>
+                </div>
+                <textarea
+                  id="board-content-input"
+                  rows="3"
+                  maxlength="400"
+                  placeholder="Write your anonymous wish (plain text only — never include links, phone numbers, IC, or bank details)…"
+                  required
+                ></textarea>
+                <div id="board-error" class="inline-alert alert-error hidden" role="alert"></div>
+                <button id="btn-board-submit" type="submit" class="rpg-btn rpg-btn-emerald rpg-btn-full">
+                  🏮 Post Anonymous Wish
+                </button>
+              </form>
+
+              <div id="board-posts-list" class="board-posts-list"></div>
+            </section>
           </div>
         </section>
       </div>
@@ -724,6 +835,7 @@
               <div class="avatar-control-group">
                 <span class="profile-field-label">Gender</span>
                 <div id="avatar-gender-options" class="avatar-chip-row"></div>
+                <p class="avatar-gender-hint">Hairstyles, attire, colors &amp; headgear adapt to gender.</p>
               </div>
 
               <div class="avatar-control-group">
@@ -737,13 +849,31 @@
               </div>
 
               <div class="avatar-control-group">
+                <span class="profile-field-label">Hair Color</span>
+                <div id="avatar-hair-color-options" class="avatar-chip-row"></div>
+              </div>
+
+              <div class="avatar-control-group">
                 <span class="profile-field-label">Attire</span>
                 <div id="avatar-attire-options" class="avatar-chip-row"></div>
               </div>
 
               <div class="avatar-control-group">
-                <span class="profile-field-label">Accessory</span>
-                <div id="avatar-accessory-options" class="avatar-chip-row"></div>
+                <span class="profile-field-label">Attire Color</span>
+                <div id="avatar-attire-color-options" class="avatar-chip-row"></div>
+              </div>
+
+              <div class="avatar-control-group">
+                <div class="avatar-label-row">
+                  <span class="profile-field-label">Eyewear</span>
+                  <span class="avatar-layer-note">Combines freely with headgear</span>
+                </div>
+                <div id="avatar-eyewear-options" class="avatar-chip-row"></div>
+              </div>
+
+              <div class="avatar-control-group">
+                <span class="profile-field-label">Headgear / Accessory</span>
+                <div id="avatar-headgear-options" class="avatar-chip-row"></div>
               </div>
             </div>
 
@@ -1280,7 +1410,7 @@
         <section class="legal-section">
           <h3>1. Eligibility (18+ Only)</h3>
           <p>
-            Tama-Neko: Lucky Tails Sanctuary is intended exclusively for users aged <strong>18 years and above</strong>. By checking the sign-up consent box, you confirm you meet this minimum age requirement.
+            Tama-Neko 2: Kounkaie is intended exclusively for users aged <strong>18 years and above</strong>. By checking the sign-up consent box, you confirm you meet this minimum age requirement.
           </p>
         </section>
 
@@ -1298,7 +1428,7 @@
           <h3>3. Community Anti-Scam &amp; Safety Rules</h3>
           <ul>
             <li><strong>NEVER share</strong> passwords, one-time PINs (OTPs), IC/passport numbers, phone numbers, home addresses, bank account numbers, or credit card details with anyone in the sanctuary.</li>
-            <li><strong>NEVER transfer money</strong>, cryptocurrency, or gift cards to other users or anyone claiming to represent Tama-Neko: Lucky Tails Sanctuary.</li>
+            <li><strong>NEVER transfer money</strong>, cryptocurrency, or gift cards to other users or anyone claiming to represent Tama-Neko 2: Kounkaie.</li>
             <li>Lucky Coins are virtual in-app points with <strong>zero real-world monetary value</strong> and cannot be bought, sold, or redeemed for cash.</li>
           </ul>
         </section>
@@ -1315,6 +1445,125 @@
           I Understand
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VISITOR NETWORKING CARD & PET-FRIEND MATCH MODAL (Phase 4)
+  ========================================================== -->
+  <div id="visitor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="visitor-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm modal-visitor">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-emerald">FORTUNE WORLD VISITOR</span>
+          <h2 id="visitor-modal-title">Keeper Profile</h2>
+        </div>
+        <button id="btn-close-visitor" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close visitor card">
+          ✕
+        </button>
+      </div>
+      <div class="visitor-modal-body">
+        <div class="visitor-duo-stage">
+          <div class="visitor-duo-col">
+            <div id="visitor-avatar-svg" class="visitor-svg-ring"></div>
+            <strong id="visitor-display-name">Sanctuary Keeper</strong>
+          </div>
+          <div class="visitor-duo-col">
+            <div id="visitor-pet-svg" class="visitor-svg-ring"></div>
+            <div class="visitor-pet-title-row">
+              <strong id="visitor-pet-name">Companion</strong>
+              <span id="visitor-pet-gender" class="gender-sym gender-female">♀</span>
+            </div>
+            <span id="visitor-pet-meta" class="visitor-pet-sub">Lv. 1 · Prosperous</span>
+          </div>
+        </div>
+
+        <div id="visitor-networking-box" class="visitor-net-card"></div>
+
+        <div id="visitor-match-result" class="visitor-match-result hidden" role="status"></div>
+        <div id="visitor-error" class="inline-alert alert-error hidden" role="alert"></div>
+      </div>
+      <div class="confirm-footer">
+        <button id="btn-pet-friend-match" type="button" class="rpg-btn rpg-btn-gold">
+          🤝 Pet-Friend Match!
+        </button>
+        <button id="btn-ok-visitor" type="button" class="rpg-btn rpg-btn-cream">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SEND BLESSING / OFFER TO FULFILL MODAL (Anonymous Wishing Board)
+  ========================================================== -->
+  <div id="bless-post-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bless-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-gold">🏮 ANONYMOUS WISHING BOARD</span>
+          <h2 id="bless-modal-title">Send Blessing / Offer to Fulfill</h2>
+        </div>
+        <button id="btn-close-bless" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close blessing dialog">
+          ✕
+        </button>
+      </div>
+      <form id="bless-form" class="recovery-form" novalidate>
+        <p id="bless-wish-quote" class="bless-wish-quote"></p>
+        <p class="account-meta-text">
+          The wisher remains 100% anonymous. Share a warm plain-text blessing or encouragement (no links, phone numbers, or bank info).
+        </p>
+        <div id="bless-quick-chips" class="offering-chips-row">
+          <button type="button" class="offering-chip" data-msg="Sending warm blessings and steady good timing your way!">✨ Warm Blessings</button>
+          <button type="button" class="offering-chip" data-msg="Rooting for you — may your next step go smoothly!">🌿 Rooting for You</button>
+          <button type="button" class="offering-chip" data-msg="Happy to share tips or encouragement on the Fortune Board anytime!">🤝 Happy to Help</button>
+        </div>
+        <div class="field-group">
+          <label for="bless-message-input">Your Safe Blessing Note</label>
+          <input id="bless-message-input" type="text" maxlength="200" value="Sending warm blessings and steady good timing your way!" required>
+        </div>
+        <div id="bless-error" class="inline-alert alert-error hidden" role="alert"></div>
+        <div class="confirm-footer">
+          <button id="btn-cancel-bless" type="button" class="rpg-btn rpg-btn-soft">Cancel</button>
+          <button id="btn-submit-bless" type="submit" class="rpg-btn rpg-btn-gold">✨ Send Blessing</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       REPORT BOARD POST MODAL (Auto-Hides at 3 Unique Reports)
+  ========================================================== -->
+  <div id="report-post-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="rpg-panel modal-dialog modal-confirm">
+      <div class="modal-header">
+        <div>
+          <span class="pixel-badge badge-sky">🛡️ COMMUNITY MODERATION</span>
+          <h2 id="report-modal-title">Report Unsafe Post</h2>
+        </div>
+        <button id="btn-close-report" type="button" class="rpg-btn rpg-btn-soft btn-modal-close" aria-label="Close report dialog">
+          ✕
+        </button>
+      </div>
+      <form id="report-form" class="recovery-form" novalidate>
+        <p class="account-meta-text">
+          Posts reaching <strong>3 unique community reports</strong> are automatically hidden to protect the sanctuary.
+        </p>
+        <div class="field-group">
+          <label for="report-reason-select">Reason for Report</label>
+          <select id="report-reason-select">
+            <option value="Suspicious scam, investment, or MLM scheme">Suspicious scam, investment, or MLM scheme</option>
+            <option value="External link or contact / payment request">External link or contact / payment request</option>
+            <option value="Personal data leak (phone, IC, address, bank)">Personal data leak (phone, IC, address, bank)</option>
+            <option value="Harassment, spam, or misleading offer">Harassment, spam, or misleading offer</option>
+          </select>
+        </div>
+        <div id="report-error" class="inline-alert alert-error hidden" role="alert"></div>
+        <div class="confirm-footer">
+          <button id="btn-cancel-report" type="button" class="rpg-btn rpg-btn-soft">Cancel</button>
+          <button id="btn-submit-report" type="submit" class="rpg-btn rpg-btn-coral">⚑ Submit Report</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1360,6 +1609,7 @@
   <script src="petRenderer.js"></script>
   <script src="avatarRenderer.js"></script>
   <script src="fortuneCard.js"></script>
+  <script src="worldMap.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

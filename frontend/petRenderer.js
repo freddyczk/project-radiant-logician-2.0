@@ -1,5 +1,5 @@
 /**
- * Tama-Neko v2.2 Phase 2 — Hand-Inked Kawaii Vector Pet Renderer
+ * Tama-Neko 2: Kounkaie — Hand-Inked Kawaii Vector Pet Renderer
  *
  * Supports:
  * - All 12 SEA & East Asia Real-Life Lucky Species:

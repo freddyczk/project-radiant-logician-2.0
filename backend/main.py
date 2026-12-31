@@ -43,13 +43,18 @@ from backend.auth import (
 )
 from backend.catalog import (
     DEFAULT_COLLAR_COLOR,
+    FORTUNE_WORLD_COUNTRIES,
     MAX_PET_LEVEL,
+    MAX_TRAIT_LEVEL,
     MIN_WISHING_BOWL_COINS,
     TOTAL_COMBINATIONS,
+    TRAIT_XP_PER_LEVEL,
     apply_trait_xp,
     build_trait_progress,
     compute_pet_age_info,
+    compute_pet_friend_match,
     get_catalog_summary,
+    get_plaza_info,
     get_species_info,
     list_all_combinations,
     normalize_trait_name,
@@ -71,20 +76,32 @@ from backend.config import (
 from backend.db import (
     check_v2_1_schema,
     check_v2_2_phase2_schema,
+    check_v2_2_phase4_schema,
     check_v2_2_schema,
     fetch_all_dicts,
     fetch_one_dict,
     get_db,
     ping_db,
 )
+from backend.safety import (
+    AUTO_HIDE_REPORT_THRESHOLD,
+    DAILY_BOARD_POST_LIMIT,
+    check_regex_shield,
+    run_two_layer_safety_gate,
+)
 from backend.schemas import (
     AuthRequest,
+    BoardBlessingCreateRequest,
+    BoardPostCreateRequest,
+    BoardReportCreateRequest,
     ChatRequest,
     FactCreateRequest,
     FactUpdateRequest,
     ForgotPasswordRequest,
     PetCreateRequest,
+    PetFriendMatchRequest,
     PetUpdateRequest,
+    PlazaMessageCreateRequest,
     ProfileUpdateRequest,
     SignupRequest,
     UpdatePasswordRequest,
@@ -483,6 +500,7 @@ def health_check() -> dict[str, Any]:
         "schema_v2_1_ready": check_v2_1_schema() if db_ok else False,
         "schema_v2_2_ready": check_v2_2_schema() if db_ok else False,
         "schema_v2_2_phase2_ready": check_v2_2_phase2_schema() if db_ok else False,
+        "schema_v2_2_phase4_ready": check_v2_2_phase4_schema() if db_ok else False,
         "gemini_configured": is_gemini_configured(),
         "missing_env_count": len(missing),
         "missing_env_vars": missing,
@@ -766,7 +784,27 @@ def delete_account_data(
                     f"DELETE FROM public.v2_posts WHERE {where_posts}",
                     tuple(owner_id for _ in post_owner_cols),
                 )
-                deleted_posts = cur.rowcount
+                deleted_posts += cur.rowcount
+
+            # 1b. Delete Phase 4 Fortune World social data if tables exist
+            for table_name, where_expr, param_count in (
+                ("v2_board_blessings", "sender_id = %s", 1),
+                ("v2_board_reports", "reporter_id = %s", 1),
+                ("v2_board_posts", "user_id = %s", 1),
+                ("v2_plaza_messages", "user_id = %s", 1),
+                ("v2_pet_friendships", "user_a = %s OR user_b = %s", 2),
+            ):
+                cur.execute(
+                    "SELECT to_regclass(%s) IS NOT NULL AS exists",
+                    (f"public.{table_name}",),
+                )
+                if bool((fetch_one_dict(cur) or {}).get("exists")):
+                    cur.execute(
+                        f"DELETE FROM public.{table_name} WHERE {where_expr}",
+                        tuple(owner_id for _ in range(param_count)),
+                    )
+                    if table_name == "v2_board_posts":
+                        deleted_posts += cur.rowcount
 
             # 2. Delete all companion data explicitly and via cascade
             cur.execute("DELETE FROM public.v2_pet_messages WHERE owner_id = %s", (owner_id,))
@@ -2040,3 +2078,948 @@ def export_sanctuary(
             "Content-Disposition": 'attachment; filename="lucky-tails-sanctuary-export.json"'
         },
     )
+
+
+# -----------------------------------------------------------------------------
+# 8. Phase 4 — Fortune World Plazas, Pet-Friend Match & 2-Layer Moderated Boards
+# -----------------------------------------------------------------------------
+def _build_pet_snapshot(pet_row: dict[str, Any] | None) -> dict[str, Any]:
+    """Create a compact JSON snapshot of a keeper's active companion for plaza display."""
+    if not pet_row:
+        return {}
+    enriched = enrich_pet_row(pet_row)
+    return {
+        "id": enriched["id"],
+        "name": enriched["name"],
+        "species": enriched["species"],
+        "species_label": (enriched.get("labels") or {}).get("species", enriched["species"]),
+        "trait_primary": enriched["trait_primary"],
+        "trait_secondary": enriched["trait_secondary"],
+        "trait_tertiary": enriched["trait_tertiary"],
+        "collar_color": enriched["collar_color"],
+        "gender": enriched["gender"],
+        "primary_trait": enriched["primary_trait"],
+        "level": enriched["level"],
+        "age_stage": enriched["age_stage"],
+        "age_display": enriched["age_display"],
+    }
+
+
+def _apply_custom_trait_xp(
+    traits_levels: Any,
+    traits_xp: Any,
+    gains_by_trait: dict[str, int],
+) -> tuple[dict[str, int], dict[str, int], list[dict[str, Any]]]:
+    """Award custom trait XP map (e.g. Curious/Charming/Bold from Pet-Friend Match)."""
+    levels = normalize_traits_levels(traits_levels)
+    xp_map = normalize_traits_xp(traits_xp)
+    level_ups: list[dict[str, Any]] = []
+
+    for trait_name, gain in gains_by_trait.items():
+        if gain <= 0 or trait_name not in levels:
+            continue
+        cur_lvl = levels[trait_name]
+        if cur_lvl >= MAX_TRAIT_LEVEL:
+            xp_map[trait_name] = 0
+            continue
+        total_xp = xp_map[trait_name] + int(gain)
+        new_lvl = cur_lvl
+        while total_xp >= TRAIT_XP_PER_LEVEL and new_lvl < MAX_TRAIT_LEVEL:
+            total_xp -= TRAIT_XP_PER_LEVEL
+            new_lvl += 1
+        if new_lvl >= MAX_TRAIT_LEVEL:
+            total_xp = 0
+        levels[trait_name] = new_lvl
+        xp_map[trait_name] = total_xp
+        if new_lvl > cur_lvl:
+            level_ups.append({"trait": trait_name, "old_level": cur_lvl, "new_level": new_lvl})
+
+    return levels, xp_map, level_ups
+
+
+def _count_user_board_posts_today_gmt8(cur: psycopg.Cursor[Any], owner_id: str) -> int:
+    """Count how many board posts a user has created on the current GMT+8 date."""
+    today = today_gmt8()
+    cur.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM public.v2_board_posts
+        WHERE user_id = %s
+          AND (created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date = %s
+        """,
+        (owner_id, today),
+    )
+    row = fetch_one_dict(cur)
+    return int(row["cnt"]) if row else 0
+
+
+@app.get("/plazas", tags=["Fortune World"])
+def list_fortune_plazas(
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """List all 13 SEA & East Asia Fortune World plaza rooms with live activity counts."""
+    msg_counts: dict[str, int] = {}
+    wish_counts: dict[str, int] = {}
+    fortune_counts: dict[str, int] = {}
+
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT plaza_id, COUNT(*) AS cnt FROM public.v2_plaza_messages GROUP BY plaza_id"
+                )
+                for row in fetch_all_dicts(cur):
+                    msg_counts[str(row["plaza_id"])] = int(row["cnt"])
+
+                cur.execute(
+                    """
+                    SELECT plaza_id, board_type, COUNT(*) AS cnt
+                    FROM public.v2_board_posts
+                    WHERE is_hidden = FALSE
+                    GROUP BY plaza_id, board_type
+                    """
+                )
+                for row in fetch_all_dicts(cur):
+                    pid = str(row["plaza_id"])
+                    if row["board_type"] == "wishing":
+                        wish_counts[pid] = int(row["cnt"])
+                    else:
+                        fortune_counts[pid] = int(row["cnt"])
+    except psycopg.Error:
+        # Gracefully return static 13-plaza catalog if Phase 4 SQL hasn't been run yet
+        pass
+
+    plazas = []
+    for entry in FORTUNE_WORLD_COUNTRIES:
+        pid = entry["id"]
+        plazas.append(
+            {
+                **entry,
+                "message_count": msg_counts.get(pid, 0),
+                "wishing_count": wish_counts.get(pid, 0),
+                "fortune_count": fortune_counts.get(pid, 0),
+            }
+        )
+
+    return {
+        "plazas": plazas,
+        "count": len(plazas),
+        "gmt8_period": get_gmt8_day_night_period(),
+    }
+
+
+@app.get("/plazas/{plaza_id}/messages", tags=["Fortune World"])
+def list_plaza_messages(
+    plaza_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Return latest chronological public plaza chat messages for one of the 13 rooms."""
+    try:
+        plaza = get_plaza_info(plaza_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM (
+                    SELECT *
+                    FROM public.v2_plaza_messages
+                    WHERE plaza_id = %s
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT %s
+                ) AS recent
+                ORDER BY created_at ASC, id ASC
+                """,
+                (plaza["id"], limit),
+            )
+            rows = fetch_all_dicts(cur)
+
+    messages = []
+    for row in rows:
+        item = dict(row)
+        item["user_id"] = str(item["user_id"])
+        item["avatar_config"] = sanitize_avatar_config(item.get("avatar_config"))
+        item["pet_snapshot"] = item.get("pet_snapshot") if isinstance(item.get("pet_snapshot"), dict) else {}
+        item["is_own_message"] = item["user_id"] == owner_id
+        messages.append(item)
+
+    return {
+        "plaza": plaza,
+        "messages": messages,
+        "count": len(messages),
+    }
+
+
+@app.post("/plazas/{plaza_id}/messages", status_code=status.HTTP_201_CREATED, tags=["Fortune World"])
+def create_plaza_message(
+    plaza_id: str,
+    payload: PlazaMessageCreateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Post a safe plain-text public message inside a Fortune World plaza room."""
+    try:
+        plaza = get_plaza_info(plaza_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    # Apply Layer 1 Regex Anti-Scam Shield to public plaza chat as well
+    shield = check_regex_shield(payload.content)
+    if not shield["safe"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Blocked by Sanctuary Safety Shield: {shield['reason']}",
+        )
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            profile = ensure_profile(cur, owner_id)
+            display_name = (str(profile.get("display_name") or "").strip() or "Sanctuary Keeper")[:40]
+            avatar_cfg = sanitize_avatar_config(profile.get("avatar_config"))
+
+            cur.execute(
+                """
+                SELECT * FROM public.v2_pets
+                WHERE owner_id = %s
+                ORDER BY is_active DESC, updated_at DESC, id DESC
+                LIMIT 1
+                """,
+                (owner_id,),
+            )
+            active_pet = fetch_one_dict(cur)
+            pet_snap = _build_pet_snapshot(active_pet)
+
+            cur.execute(
+                """
+                INSERT INTO public.v2_plaza_messages (
+                    plaza_id, user_id, display_name, avatar_config, pet_snapshot, content
+                )
+                VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, %s)
+                RETURNING *
+                """,
+                (
+                    plaza["id"],
+                    owner_id,
+                    display_name,
+                    json.dumps(avatar_cfg),
+                    json.dumps(pet_snap),
+                    payload.content,
+                ),
+            )
+            created = fetch_one_dict(cur)
+            assert created is not None
+
+    created["user_id"] = str(created["user_id"])
+    created["avatar_config"] = avatar_cfg
+    created["pet_snapshot"] = pet_snap
+    created["is_own_message"] = True
+    return {"message": created}
+
+
+@app.get("/social/visitor/{target_user_id}", tags=["Fortune World"])
+def get_visitor_card(
+    target_user_id: str,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Inspect a plaza visitor's avatar, active pet, optional opt-in Networking Card & match status."""
+    try:
+        parsed_uuid = str(UUID(target_user_id.strip()))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid visitor user ID.",
+        ) from exc
+
+    today = today_gmt8()
+    user_a, user_b = sorted([owner_id, parsed_uuid])
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM public.v2_profiles WHERE user_id = %s", (parsed_uuid,))
+            target_profile = fetch_one_dict(cur)
+            if target_profile is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="That keeper profile could not be found.",
+                )
+
+            cur.execute(
+                """
+                SELECT * FROM public.v2_pets
+                WHERE owner_id = %s
+                ORDER BY is_active DESC, updated_at DESC, id DESC
+                LIMIT 1
+                """,
+                (parsed_uuid,),
+            )
+            target_pet = fetch_one_dict(cur)
+
+            matched_today = False
+            total_matches = 0
+            if parsed_uuid != owner_id:
+                cur.execute(
+                    """
+                    SELECT last_matched_date, total_matches
+                    FROM public.v2_pet_friendships
+                    WHERE user_a = %s AND user_b = %s
+                    """,
+                    (user_a, user_b),
+                )
+                fr = fetch_one_dict(cur)
+                if fr is not None:
+                    last_d = fr.get("last_matched_date")
+                    if isinstance(last_d, datetime):
+                        last_d = last_d.date()
+                    matched_today = last_d == today
+                    total_matches = int(fr.get("total_matches") or 0)
+
+    net = sanitize_networking_profile(target_profile.get("networking_profile"))
+    public_net = net if net["show_on_fortune_world"] else None
+
+    return {
+        "visitor": {
+            "user_id": parsed_uuid,
+            "display_name": str(target_profile.get("display_name") or "").strip() or "Sanctuary Keeper",
+            "avatar_config": sanitize_avatar_config(target_profile.get("avatar_config")),
+            "active_pet": _build_pet_snapshot(target_pet),
+            "networking_profile": public_net,
+            "is_self": parsed_uuid == owner_id,
+            "matched_today": matched_today,
+            "total_matches": total_matches,
+        }
+    }
+
+
+@app.post("/social/pet-friend", tags=["Fortune World"])
+def pet_friend_match(
+    payload: PetFriendMatchRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Match active companions with another keeper (once/GMT+8 day per friend pair).
+
+    Awards +13, +18, +26, or +33 bond points + Curious/Charming/Bold trait XP
+    and triggers an 80-bond Golden Fortune Level-Up if crossed.
+    """
+    try:
+        target_uid = str(UUID(payload.target_user_id))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid target_user_id.",
+        ) from exc
+
+    if target_uid == owner_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot Pet-Friend Match with yourself — visit another keeper in the plaza!",
+        )
+
+    today = today_gmt8()
+    user_a, user_b = sorted([owner_id, target_uid])
+    leveled_up = False
+    facts_for_milestone: list[dict[str, Any]] = []
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            # Verify caller has an active companion
+            cur.execute(
+                """
+                SELECT * FROM public.v2_pets
+                WHERE owner_id = %s
+                ORDER BY is_active DESC, updated_at DESC, id DESC
+                LIMIT 1
+                """,
+                (owner_id,),
+            )
+            my_pet = fetch_one_dict(cur)
+            if my_pet is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Adopt a companion first before doing a Pet-Friend Match!",
+                )
+
+            # Load target keeper's companion
+            if payload.target_pet_id is not None:
+                cur.execute(
+                    "SELECT * FROM public.v2_pets WHERE id = %s AND owner_id = %s",
+                    (payload.target_pet_id, target_uid),
+                )
+                friend_pet = fetch_one_dict(cur)
+            else:
+                friend_pet = None
+            if friend_pet is None:
+                cur.execute(
+                    """
+                    SELECT * FROM public.v2_pets
+                    WHERE owner_id = %s
+                    ORDER BY is_active DESC, updated_at DESC, id DESC
+                    LIMIT 1
+                    """,
+                    (target_uid,),
+                )
+                friend_pet = fetch_one_dict(cur)
+
+            if friend_pet is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="That visitor does not have an active companion yet.",
+                )
+
+            # Enforce once per GMT+8 day per friend pair
+            cur.execute(
+                """
+                SELECT * FROM public.v2_pet_friendships
+                WHERE user_a = %s AND user_b = %s
+                FOR UPDATE
+                """,
+                (user_a, user_b),
+            )
+            friendship = fetch_one_dict(cur)
+            if friendship is not None:
+                last_d = friendship.get("last_matched_date")
+                if isinstance(last_d, datetime):
+                    last_d = last_d.date()
+                if last_d == today:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail=(
+                            "You already enjoyed a Pet-Friend Match with this keeper today (GMT+8)! "
+                            "Say hello again tomorrow."
+                        ),
+                    )
+
+            my_profile = ensure_profile(cur, owner_id)
+            cur.execute("SELECT * FROM public.v2_profiles WHERE user_id = %s", (target_uid,))
+            friend_profile = fetch_one_dict(cur) or {}
+
+            match_result = compute_pet_friend_match(my_pet, friend_pet, my_profile, friend_profile)
+            bond_gain = int(match_result["bond_awarded"])
+            trait_xp_gains = dict(match_result["trait_xp_gains"])
+
+            # Apply bond gain, 80-bond leveling & Curious/Charming/Bold trait XP to caller's pet
+            new_affinity = min(100, int(my_pet["affinity"]) + bond_gain)
+            new_level, new_bond_xp, leveled_up = compute_level_progression(
+                int(my_pet["fortune_level"]),
+                int(my_pet.get("bond_xp") or 0),
+                bond_gain,
+            )
+            upd_traits, upd_trait_xp, trait_level_ups = _apply_custom_trait_xp(
+                my_pet.get("traits_json"),
+                my_pet.get("trait_xp_json"),
+                trait_xp_gains,
+            )
+
+            if "trait_xp_json" in my_pet:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
+                        traits_json = %s::jsonb, trait_xp_json = %s::jsonb
+                    WHERE id = %s AND owner_id = %s
+                    RETURNING *
+                    """,
+                    (
+                        new_affinity,
+                        new_level,
+                        new_bond_xp,
+                        json.dumps(upd_traits),
+                        json.dumps(upd_trait_xp),
+                        my_pet["id"],
+                        owner_id,
+                    ),
+                )
+            else:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pets
+                    SET affinity = %s, fortune_level = %s, bond_xp = %s,
+                        traits_json = %s::jsonb
+                    WHERE id = %s AND owner_id = %s
+                    RETURNING *
+                    """,
+                    (
+                        new_affinity,
+                        new_level,
+                        new_bond_xp,
+                        json.dumps(upd_traits),
+                        my_pet["id"],
+                        owner_id,
+                    ),
+                )
+            updated_my_pet = fetch_one_dict(cur)
+            assert updated_my_pet is not None
+
+            pet_a_id = my_pet["id"] if user_a == owner_id else friend_pet["id"]
+            pet_b_id = friend_pet["id"] if user_a == owner_id else my_pet["id"]
+
+            if friendship is None:
+                cur.execute(
+                    """
+                    INSERT INTO public.v2_pet_friendships (
+                        user_a, user_b, pet_a_id, pet_b_id, last_matched_date, total_matches
+                    )
+                    VALUES (%s, %s, %s, %s, %s, 1)
+                    RETURNING total_matches
+                    """,
+                    (user_a, user_b, pet_a_id, pet_b_id, today),
+                )
+            else:
+                cur.execute(
+                    """
+                    UPDATE public.v2_pet_friendships
+                    SET pet_a_id = %s, pet_b_id = %s,
+                        last_matched_date = %s,
+                        total_matches = total_matches + 1
+                    WHERE id = %s
+                    RETURNING total_matches
+                    """,
+                    (pet_a_id, pet_b_id, today, friendship["id"]),
+                )
+            total_matches = int((fetch_one_dict(cur) or {}).get("total_matches", 1))
+
+            friend_name = str(friend_pet.get("name") or "a plaza companion")
+            gains_str = ", ".join(f"+{v} {k}" for k, v in trait_xp_gains.items())
+            log_note = (
+                f"Pet-Friend Match with {friend_name}: {match_result['match_tier']} "
+                f"(+{bond_gain} bond • {gains_str})"
+            )
+            cur.execute(
+                """
+                INSERT INTO public.v2_care_logs (pet_id, owner_id, action, delta_affinity, note)
+                VALUES (%s, %s, 'pet_friend', %s, %s)
+                """,
+                (my_pet["id"], owner_id, bond_gain, log_note),
+            )
+
+            if leveled_up:
+                cur.execute(
+                    "SELECT * FROM public.v2_owner_facts WHERE pet_id = %s AND owner_id = %s "
+                    "ORDER BY updated_at DESC LIMIT 8",
+                    (my_pet["id"], owner_id),
+                )
+                facts_for_milestone = fetch_all_dicts(cur)
+
+    enriched_pet = enrich_pet_row(updated_my_pet)
+    golden_fortune_insight: str | None = None
+    if leveled_up:
+        milestone = generate_golden_fortune_insight(enriched_pet, facts_for_milestone)
+        golden_fortune_insight = milestone["insight"]
+        try:
+            with get_db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO public.v2_pet_messages (
+                            pet_id, owner_id, role, content, used_fallback, saved_fact_id
+                        )
+                        VALUES (%s, %s, 'pet', %s, %s, NULL)
+                        """,
+                        (
+                            enriched_pet["id"],
+                            owner_id,
+                            golden_fortune_insight,
+                            bool(milestone["used_fallback"]),
+                        ),
+                    )
+        except Exception as exc:
+            logger.warning("Could not save Pet-Friend level-up insight: %s", exc)
+
+    return {
+        "matched": True,
+        "bond_awarded": bond_gain,
+        "match_tier": match_result["match_tier"],
+        "reasons": match_result["reasons"],
+        "trait_gains": trait_xp_gains,
+        "trait_level_ups": trait_level_ups,
+        "total_matches": total_matches,
+        "friend_pet": _build_pet_snapshot(friend_pet),
+        "pet": enriched_pet,
+        "leveled_up": leveled_up,
+        "golden_fortune_insight": golden_fortune_insight,
+    }
+
+
+@app.get("/boards/posts", tags=["Fortune World"])
+def list_board_posts(
+    plaza_id: str = Query(..., min_length=2, max_length=32),
+    board_type: Literal["wishing", "fortune"] = Query(...),
+    limit: int = Query(default=40, ge=1, le=80),
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """List visible Wishing Board (strictly anonymous) or Fortune Opportunities Board posts."""
+    try:
+        plaza = get_plaza_info(plaza_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            used_today = _count_user_board_posts_today_gmt8(cur, owner_id)
+
+            cur.execute(
+                """
+                SELECT p.*, prof.avatar_config AS author_avatar_config
+                FROM public.v2_board_posts p
+                LEFT JOIN public.v2_profiles prof ON prof.user_id = p.user_id
+                WHERE p.plaza_id = %s
+                  AND p.board_type = %s
+                  AND p.is_hidden = FALSE
+                ORDER BY p.created_at DESC, p.id DESC
+                LIMIT %s
+                """,
+                (plaza["id"], board_type, limit),
+            )
+            rows = fetch_all_dicts(cur)
+
+            post_ids = [int(r["id"]) for r in rows]
+            reported_ids: set[int] = set()
+            blessed_ids: set[int] = set()
+            blessings_by_post: dict[int, list[dict[str, Any]]] = {}
+
+            if post_ids:
+                cur.execute(
+                    "SELECT post_id FROM public.v2_board_reports "
+                    "WHERE reporter_id = %s AND post_id = ANY(%s)",
+                    (owner_id, post_ids),
+                )
+                reported_ids = {int(r["post_id"]) for r in fetch_all_dicts(cur)}
+
+                cur.execute(
+                    """
+                    SELECT post_id, sender_id, sender_display_name, message, created_at
+                    FROM public.v2_board_blessings
+                    WHERE post_id = ANY(%s)
+                    ORDER BY created_at DESC, id DESC
+                    """,
+                    (post_ids,),
+                )
+                for b in fetch_all_dicts(cur):
+                    pid = int(b["post_id"])
+                    if str(b["sender_id"]) == owner_id:
+                        blessed_ids.add(pid)
+                    bucket = blessings_by_post.setdefault(pid, [])
+                    if len(bucket) < 5:
+                        bucket.append(
+                            {
+                                "sender_display_name": b["sender_display_name"],
+                                "message": b["message"],
+                                "created_at": b["created_at"],
+                            }
+                        )
+
+    posts = []
+    for row in rows:
+        pid = int(row["id"])
+        author_uid = str(row["user_id"])
+        is_anon = board_type == "wishing" or bool(row.get("is_anonymous"))
+
+        if is_anon:
+            # Strictly scrub wisher identity on Anonymous Wishing Board
+            posts.append(
+                {
+                    "id": pid,
+                    "plaza_id": row["plaza_id"],
+                    "board_type": row["board_type"],
+                    "is_anonymous": True,
+                    "user_id": None,
+                    "display_name": "Anonymous Keeper",
+                    "avatar_config": None,
+                    "networking_snapshot": None,
+                    "category": row["category"],
+                    "content": row["content"],
+                    "report_count": int(row.get("report_count") or 0),
+                    "fulfilled_by_count": int(row.get("fulfilled_by_count") or 0),
+                    "blessings": blessings_by_post.get(pid, []),
+                    "has_blessed": pid in blessed_ids,
+                    "has_reported": pid in reported_ids,
+                    "is_own_post": author_uid == owner_id,
+                    "created_at": row["created_at"],
+                }
+            )
+        else:
+            net_snap = row.get("networking_snapshot")
+            clean_net = (
+                sanitize_networking_profile(net_snap)
+                if isinstance(net_snap, dict) and net_snap.get("show_on_fortune_world")
+                else None
+            )
+            posts.append(
+                {
+                    "id": pid,
+                    "plaza_id": row["plaza_id"],
+                    "board_type": row["board_type"],
+                    "is_anonymous": False,
+                    "user_id": author_uid,
+                    "display_name": str(row.get("display_name") or "").strip() or "Sanctuary Keeper",
+                    "avatar_config": sanitize_avatar_config(row.get("author_avatar_config")),
+                    "networking_snapshot": clean_net,
+                    "category": row["category"],
+                    "content": row["content"],
+                    "report_count": int(row.get("report_count") or 0),
+                    "fulfilled_by_count": int(row.get("fulfilled_by_count") or 0),
+                    "blessings": [],
+                    "has_blessed": False,
+                    "has_reported": pid in reported_ids,
+                    "is_own_post": author_uid == owner_id,
+                    "created_at": row["created_at"],
+                }
+            )
+
+    return {
+        "plaza": plaza,
+        "board_type": board_type,
+        "posts": posts,
+        "count": len(posts),
+        "daily_posts_used": used_today,
+        "daily_posts_limit": DAILY_BOARD_POST_LIMIT,
+        "daily_posts_remaining": max(0, DAILY_BOARD_POST_LIMIT - used_today),
+    }
+
+
+@app.post("/boards/posts", status_code=status.HTTP_201_CREATED, tags=["Fortune World"])
+def create_board_post(
+    payload: BoardPostCreateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Create a Wishing or Fortune Board post behind the strict 2-Layer Security Gate."""
+    try:
+        plaza = get_plaza_info(payload.plaza_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    # Layer 1a: GMT+8 Daily Rate Limit (max 3 posts per user per GMT+8 day)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            used_today = _count_user_board_posts_today_gmt8(cur, owner_id)
+            if used_today >= DAILY_BOARD_POST_LIMIT:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=(
+                        f"Daily board post limit reached ({DAILY_BOARD_POST_LIMIT}/{DAILY_BOARD_POST_LIMIT} "
+                        f"posts per GMT+8 day). Come back after midnight GMT+8!"
+                    ),
+                )
+
+    # Layer 1b (Regex Shield) + Layer 2 (Gemini Safety Classifier) — run OUTSIDE DB lock
+    safety = run_two_layer_safety_gate(payload.content, board_type=payload.board_type)
+    if not safety["safe"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Post blocked by Sanctuary Safety Shield: {safety['reason']}",
+        )
+
+    is_anonymous = payload.board_type == "wishing" or bool(payload.is_anonymous)
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            # Re-verify daily limit inside insert transaction to prevent concurrent burst bypass
+            used_now = _count_user_board_posts_today_gmt8(cur, owner_id)
+            if used_now >= DAILY_BOARD_POST_LIMIT:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=(
+                        f"Daily board post limit reached ({DAILY_BOARD_POST_LIMIT}/{DAILY_BOARD_POST_LIMIT} "
+                        f"posts per GMT+8 day)."
+                    ),
+                )
+
+            profile = ensure_profile(cur, owner_id)
+            if is_anonymous:
+                stored_display_name = "Anonymous Keeper"
+                net_snapshot: dict[str, Any] = {}
+            else:
+                stored_display_name = (
+                    str(profile.get("display_name") or "").strip() or "Sanctuary Keeper"
+                )[:40]
+                clean_net = sanitize_networking_profile(profile.get("networking_profile"))
+                net_snapshot = clean_net if clean_net["show_on_fortune_world"] else {}
+
+            cur.execute(
+                """
+                INSERT INTO public.v2_board_posts (
+                    plaza_id, board_type, user_id, is_anonymous, display_name,
+                    category, content, networking_snapshot
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+                RETURNING *
+                """,
+                (
+                    plaza["id"],
+                    payload.board_type,
+                    owner_id,
+                    is_anonymous,
+                    stored_display_name,
+                    payload.category,
+                    payload.content,
+                    json.dumps(net_snapshot),
+                ),
+            )
+            created = fetch_one_dict(cur)
+            assert created is not None
+
+    remaining = max(0, DAILY_BOARD_POST_LIMIT - (used_now + 1))
+    public_post = {
+        "id": int(created["id"]),
+        "plaza_id": created["plaza_id"],
+        "board_type": created["board_type"],
+        "is_anonymous": is_anonymous,
+        "user_id": None if is_anonymous else owner_id,
+        "display_name": stored_display_name,
+        "avatar_config": None if is_anonymous else sanitize_avatar_config(profile.get("avatar_config")),
+        "networking_snapshot": None if (is_anonymous or not net_snapshot) else net_snapshot,
+        "category": created["category"],
+        "content": created["content"],
+        "report_count": 0,
+        "fulfilled_by_count": 0,
+        "blessings": [],
+        "has_blessed": False,
+        "has_reported": False,
+        "is_own_post": True,
+        "created_at": created["created_at"],
+    }
+
+    return {
+        "post": public_post,
+        "safety_layer": safety["layer"],
+        "daily_posts_used": used_now + 1,
+        "daily_posts_limit": DAILY_BOARD_POST_LIMIT,
+        "daily_posts_remaining": remaining,
+    }
+
+
+@app.post("/boards/posts/{post_id}/bless", tags=["Fortune World"])
+def bless_wishing_post(
+    post_id: int,
+    payload: BoardBlessingCreateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Send a safe moderated blessing / offer to fulfill an anonymous wish without exposing identity."""
+    shield = check_regex_shield(payload.message)
+    if not shield["safe"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Blessing blocked by Sanctuary Safety Shield: {shield['reason']}",
+        )
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, board_type, is_hidden, user_id FROM public.v2_board_posts WHERE id = %s",
+                (post_id,),
+            )
+            post_row = fetch_one_dict(cur)
+            if post_row is None or bool(post_row.get("is_hidden")):
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="That wish post is no longer available.",
+                )
+
+            profile = ensure_profile(cur, owner_id)
+            sender_name = (str(profile.get("display_name") or "").strip() or "Kind Keeper")[:40]
+
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO public.v2_board_blessings (
+                        post_id, sender_id, sender_display_name, message
+                    )
+                    VALUES (%s, %s, %s, %s)
+                    RETURNING id, sender_display_name, message, created_at
+                    """,
+                    (post_id, owner_id, sender_name, payload.message),
+                )
+            except psycopg.errors.UniqueViolation as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="You already sent a blessing to this wish!",
+                ) from exc
+
+            blessing_row = fetch_one_dict(cur)
+
+            cur.execute(
+                """
+                UPDATE public.v2_board_posts
+                SET fulfilled_by_count = fulfilled_by_count + 1
+                WHERE id = %s
+                RETURNING fulfilled_by_count
+                """,
+                (post_id,),
+            )
+            new_count = int((fetch_one_dict(cur) or {}).get("fulfilled_by_count", 1))
+
+    return {
+        "blessed": True,
+        "post_id": post_id,
+        "fulfilled_by_count": new_count,
+        "blessing": blessing_row,
+        "message": "Your blessing was shared safely while keeping the wisher anonymous!",
+    }
+
+
+@app.post("/boards/posts/{post_id}/report", tags=["Fortune World"])
+def report_board_post(
+    post_id: int,
+    payload: BoardReportCreateRequest,
+    owner_id: str = Depends(get_current_user_id),
+) -> dict[str, Any]:
+    """Report a suspicious or unsafe board post. Reaching 3 unique reports auto-hides the post."""
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, is_hidden, report_count FROM public.v2_board_posts WHERE id = %s FOR UPDATE",
+                (post_id,),
+            )
+            post_row = fetch_one_dict(cur)
+            if post_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Board post not found.",
+                )
+
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO public.v2_board_reports (post_id, reporter_id, reason)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (post_id, owner_id, payload.reason),
+                )
+            except psycopg.errors.UniqueViolation as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="You already reported this post. Thank you for helping keep the sanctuary safe!",
+                ) from exc
+
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM public.v2_board_reports WHERE post_id = %s",
+                (post_id,),
+            )
+            total_reports = int((fetch_one_dict(cur) or {}).get("cnt", 1))
+            should_hide = total_reports >= AUTO_HIDE_REPORT_THRESHOLD
+
+            cur.execute(
+                """
+                UPDATE public.v2_board_posts
+                SET report_count = %s,
+                    is_hidden = CASE WHEN %s THEN TRUE ELSE is_hidden END
+                WHERE id = %s
+                RETURNING report_count, is_hidden
+                """,
+                (total_reports, should_hide, post_id),
+            )
+            updated = fetch_one_dict(cur)
+            assert updated is not None
+
+    return {
+        "reported": True,
+        "post_id": post_id,
+        "report_count": int(updated["report_count"]),
+        "is_hidden": bool(updated["is_hidden"]),
+        "message": (
+            "Post reached 3 unique reports and has been automatically hidden."
+            if updated["is_hidden"]
+            else "Report received. Thank you for helping protect Lucky Tails Sanctuary!"
+        ),
+    }

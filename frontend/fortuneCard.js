@@ -1,5 +1,5 @@
 /**
- * Tama-Neko v2.2 Phase 3 — HTML5 Canvas Golden Fortune Card PNG Exporter
+ * Tama-Neko 2: Kounkaie — HTML5 Canvas Golden Fortune Card PNG Exporter
  *
  * Draws a crisp 1080x1350 (4:5 portrait — ideal for WhatsApp & Instagram sharing)
  * Golden Fortune Milestone Card containing:
@@ -196,7 +196,7 @@
     ctx.font = '700 26px "Fredoka", "Nunito", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("TAMA-NEKO · LUCKY TAILS SANCTUARY", CARD_WIDTH / 2, 112);
+    ctx.fillText("TAMA-NEKO 2 · KOUNKAIE", CARD_WIDTH / 2, 112);
 
     drawPill(
       ctx,
@@ -372,7 +372,7 @@
     ctx.font = '700 20px "Nunito", system-ui, sans-serif';
     ctx.textAlign = "center";
     ctx.fillText(
-      `Lucky Tails Sanctuary · ${dateStr} · Entertainment & Everyday Wisdom`,
+      `Tama-Neko 2 · Kounkaie · ${dateStr} · Entertainment & Everyday Wisdom`,
       CARD_WIDTH / 2,
       CARD_HEIGHT - 84
     );
@@ -388,7 +388,7 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "companion";
-    const fileName = `tama-neko-fortune-${safeSlug}-lv${Number(payload.level || 2)}.png`;
+    const fileName = `tama-neko-2-fortune-${safeSlug}-lv${Number(payload.level || 2)}.png`;
 
     return new Promise((resolve, reject) => {
       if (typeof canvas.toBlob === "function") {

@@ -86,13 +86,20 @@ class UpdatePasswordRequest(BaseModel):
 
 
 class AvatarConfigPayload(BaseModel):
-    """Custom kawaii SVG user avatar configuration."""
+    """Custom kawaii SVG user avatar configuration (accepts canonical & legacy fields)."""
 
     gender: Literal["female", "male"] = "female"
-    skin_tone: str = Field(default="warm_peach", min_length=1, max_length=32)
-    hairstyle: str = Field(default="classic_bob", min_length=1, max_length=32)
-    attire: str = Field(default="hoodie", min_length=1, max_length=32)
-    accessory: str = Field(default="none", min_length=1, max_length=32)
+    skinTone: Optional[str] = Field(default=None, max_length=32)
+    skin_tone: Optional[str] = Field(default=None, max_length=32)
+    hairstyle: Optional[str] = Field(default=None, max_length=32)
+    hairColor: Optional[str] = Field(default=None, max_length=32)
+    hair_color: Optional[str] = Field(default=None, max_length=32)
+    attire: Optional[str] = Field(default=None, max_length=32)
+    attireColor: Optional[str] = Field(default=None, max_length=32)
+    attire_color: Optional[str] = Field(default=None, max_length=32)
+    eyewear: Optional[str] = Field(default=None, max_length=32)
+    headgear: Optional[str] = Field(default=None, max_length=32)
+    accessory: Optional[str] = Field(default=None, max_length=32)
 
 
 class NetworkingProfilePayload(BaseModel):
@@ -265,3 +272,84 @@ class ChatRequest(BaseModel):
     @classmethod
     def validate_message(cls, value: str) -> str:
         return _normalize_non_empty_text(value, "message", 1, 1000)
+
+
+class PlazaMessageCreateRequest(BaseModel):
+    """Public message sent inside one of the 13 Fortune World plaza rooms."""
+
+    content: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "content", 1, 500)
+
+
+class PetFriendMatchRequest(BaseModel):
+    """Request to run a daily Pet-Friend Match with another keeper in a plaza."""
+
+    target_user_id: str = Field(..., min_length=8, max_length=64)
+    target_pet_id: Optional[int] = Field(default=None, ge=1)
+
+    @field_validator("target_user_id")
+    @classmethod
+    def validate_target_user_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("target_user_id cannot be blank.")
+        return cleaned
+
+
+class BoardPostCreateRequest(BaseModel):
+    """Create a post on a Plaza's Anonymous Wishing Board or Fortune Opportunities Board."""
+
+    plaza_id: str = Field(..., min_length=2, max_length=32)
+    board_type: Literal["wishing", "fortune"]
+    category: str = Field(default="Good Vibes", min_length=1, max_length=40)
+    content: str = Field(..., min_length=3, max_length=400)
+    is_anonymous: bool = False
+
+    @field_validator("plaza_id")
+    @classmethod
+    def normalize_plaza(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "category", 1, 40)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "content", 3, 400)
+
+
+class BoardBlessingCreateRequest(BaseModel):
+    """Send a safe, encouraging blessing or offer to fulfill an anonymous wish."""
+
+    message: str = Field(
+        default="Sending warm blessings and steady momentum your way!",
+        min_length=2,
+        max_length=200,
+    )
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "message", 2, 200)
+
+
+class BoardReportCreateRequest(BaseModel):
+    """Report a suspicious, unsafe, or spammy board post (auto-hides at 3 unique reports)."""
+
+    reason: str = Field(
+        default="Suspicious or unsafe content",
+        min_length=3,
+        max_length=200,
+    )
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        return _normalize_non_empty_text(value, "reason", 3, 200)

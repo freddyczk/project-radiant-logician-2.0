@@ -165,3 +165,32 @@ def check_v2_2_phase2_schema() -> bool:
     except Exception as exc:
         logger.warning("Schema v2.2 Phase 2 check failed: %s", exc)
         return False
+
+
+def check_v2_2_phase4_schema() -> bool:
+    """Return True if Phase 4 social tables (`v2_plaza_messages`, `v2_board_posts`, etc.) exist."""
+    if not SUPABASE_DB_URL:
+        return False
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        to_regclass('public.v2_plaza_messages') IS NOT NULL AS has_plaza,
+                        to_regclass('public.v2_pet_friendships') IS NOT NULL AS has_friends,
+                        to_regclass('public.v2_board_posts') IS NOT NULL AS has_posts,
+                        to_regclass('public.v2_board_reports') IS NOT NULL AS has_reports
+                    """
+                )
+                row = fetch_one_dict(cur)
+                return bool(
+                    row
+                    and row.get("has_plaza")
+                    and row.get("has_friends")
+                    and row.get("has_posts")
+                    and row.get("has_reports")
+                )
+    except Exception as exc:
+        logger.warning("Schema v2.2 Phase 4 check failed: %s", exc)
+        return False

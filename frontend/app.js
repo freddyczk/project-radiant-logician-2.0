@@ -1,7 +1,7 @@
 /**
- * Tama-Neko: Lucky Tails Sanctuary — Frontend Controller (v2.2 Phase 1)
+ * Tama-Neko 2: Kounkaie — Frontend Controller (v2.2)
  *
- * Connects to http://127.0.0.1:8000 for:
+ * Connects to the backend API for:
  * - Sanctuary health, 3,600-combo realistic lucky pet catalog & GMT+8 Day/Night affinity
  * - Supabase Auth (Sign-Up with mandatory 18+ Malaysian PDPA consent, Login,
  *   Forgot Password via resetPasswordForEmail, PASSWORD_RECOVERY modal)
@@ -26,7 +26,19 @@
   const state = {
     authMode: "login", // "login" | "signup"
     activeDashboard: "sanctuary", // "sanctuary" | "world" | "profile"
-    selectedWorldCountry: "MY",
+    selectedWorldCountry: "malaysia",
+    worldPlazasMeta: new Map(),
+    activePlazaId: null,
+    plazaChannel: null,
+    plazaVisitors: [],
+    plazaMessages: [],
+    activeBoardType: "wishing", // "wishing" | "fortune"
+    boardPosts: [],
+    boardDailyRemaining: 3,
+    inspectingVisitorUserId: null,
+    inspectingVisitorPetId: null,
+    blessingPostId: null,
+    reportingPostId: null,
     agePreviewStage: "", // "" (real auto age) | "infant"|"kid"|"teen"|"rookie"|"mature"
     guestCarouselIndex: 0,
     guestCarouselTimer: null,
@@ -38,10 +50,17 @@
     nextCheckinReward: 8,
     avatarDraft: {
       gender: "female",
-      skin_tone: "warm_peach",
-      hairstyle: "classic_bob",
-      attire: "hoodie",
-      accessory: "none",
+      skinTone: "warm_peach",
+      hairstyle: "airy_long",
+      hairColor: "cocoa_black",
+      attire: "academy_cardigan",
+      attireColor: "blossom_pink",
+      eyewear: "none",
+      headgear: "none",
+    },
+    avatarMemoryByGender: {
+      female: null,
+      male: null,
     },
     pets: [],
     allOwnedCombos: new Map(),
@@ -143,7 +162,6 @@
       "btn-footer-legal-modal",
       "auth-feedback",
       "btn-auth-submit",
-      "auth-api-note",
       // Main App & Companions Strip
       "app-view",
       "collection-progress-badge",
@@ -228,14 +246,73 @@
       "btn-refresh-logs",
       "logs-error",
       "logs-list",
-      // Fortune World Dashboard (Phase 4 Preview)
+      // Fortune World Dashboard (13-Country Map + Live Plaza Room + Dual Boards)
+      "world-map-view",
       "world-net-status-banner",
       "world-net-status-text",
       "btn-world-goto-profile",
+      "world-map-svg-layer",
       "world-map-pins",
       "world-selected-region",
       "world-region-name",
       "world-region-hub",
+      "world-region-ambience",
+      "world-region-stats",
+      "btn-enter-plaza",
+      "world-plaza-quick-list",
+      "world-plaza-view",
+      "btn-exit-plaza",
+      "plaza-room-title",
+      "plaza-room-ambience",
+      "plaza-online-count",
+      "plaza-realtime-badge",
+      "plaza-visitors-grid",
+      "plaza-chat-error",
+      "plaza-chat-messages",
+      "plaza-chat-form",
+      "plaza-chat-input",
+      "btn-plaza-chat-send",
+      "btn-board-tab-wishing",
+      "btn-board-tab-fortune",
+      "board-daily-quota",
+      "board-safety-note",
+      "board-post-form",
+      "board-category-select",
+      "board-char-count",
+      "board-content-input",
+      "board-error",
+      "btn-board-submit",
+      "board-posts-list",
+      // Phase 4 Modals (Visitor Card, Wishing Blessing, Post Report)
+      "visitor-modal",
+      "btn-close-visitor",
+      "visitor-avatar-svg",
+      "visitor-display-name",
+      "visitor-pet-svg",
+      "visitor-pet-name",
+      "visitor-pet-gender",
+      "visitor-pet-meta",
+      "visitor-networking-box",
+      "visitor-match-result",
+      "visitor-error",
+      "btn-pet-friend-match",
+      "btn-ok-visitor",
+      "bless-post-modal",
+      "btn-close-bless",
+      "bless-wish-quote",
+      "bless-quick-chips",
+      "bless-form",
+      "bless-message-input",
+      "bless-error",
+      "btn-cancel-bless",
+      "btn-submit-bless",
+      "report-post-modal",
+      "btn-close-report",
+      "report-form",
+      "report-reason-select",
+      "report-error",
+      "btn-cancel-report",
+      "btn-submit-report",
       // My Profile Dashboard (Avatar Builder + Fortune Networking Card + PDPA)
       "profile-coins-summary",
       "profile-avatar-preview",
@@ -243,8 +320,11 @@
       "avatar-gender-options",
       "avatar-skin-options",
       "avatar-hair-options",
+      "avatar-hair-color-options",
       "avatar-attire-options",
-      "avatar-accessory-options",
+      "avatar-attire-color-options",
+      "avatar-eyewear-options",
+      "avatar-headgear-options",
       "profile-avatar-feedback",
       "btn-save-avatar",
       "net-show-toggle",
@@ -536,6 +616,11 @@
     const pill = el["gmt8-clock-period"];
     pill.classList.toggle("is-night", state.realGmt8Period === "night");
     pill.textContent = state.realGmt8Period === "night" ? "🌙 Night" : "☀ Day";
+
+    // Refresh illustrated 13-country overworld map Day/Night tint when visible
+    if (state.activeDashboard === "world" && !state.activePlazaId && el["world-map-svg-layer"]) {
+      renderFortuneWorldMap();
+    }
   }
 
   function toggleDayNightPreview() {
@@ -810,6 +895,8 @@
   function resetAppState() {
     state.profile = null;
     state.checkedInToday = false;
+    state.avatarDraft = window.TamaCatalog.getDefaultAvatarConfig("female");
+    state.avatarMemoryByGender = { female: null, male: null };
     state.pets = [];
     state.allOwnedCombos = new Map();
     state.collectedCount = 0;
@@ -1067,11 +1154,15 @@
       el["account-consent-status"].textContent = consentStr;
       el["profile-consent-meta"].textContent = consentStr;
 
-      if (prof.avatar_config && typeof prof.avatar_config === "object") {
-        state.avatarDraft = { ...state.avatarDraft, ...prof.avatar_config };
-      }
+      const normalizedAvatar = window.normalizeAvatarConfig(
+        prof.avatar_config && typeof prof.avatar_config === "object"
+          ? prof.avatar_config
+          : state.avatarDraft
+      );
+      state.avatarDraft = { ...normalizedAvatar };
+      state.avatarMemoryByGender[normalizedAvatar.gender] = { ...normalizedAvatar };
       el["profile-coins-summary"].textContent = `🪙 ${coins.toLocaleString()} Coins`;
-      el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 24);
+      el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 26);
       syncProfileDashboardFromState();
       renderWorldNetworkingStatus();
     }
@@ -1102,43 +1193,103 @@
     });
 
     if (target === "world") {
-      renderFortuneWorldMap();
       renderWorldNetworkingStatus();
+      if (state.activePlazaId) {
+        el["world-map-view"].classList.add("hidden");
+        el["world-plaza-view"].classList.remove("hidden");
+      } else {
+        el["world-map-view"].classList.remove("hidden");
+        el["world-plaza-view"].classList.add("hidden");
+        renderFortuneWorldMap();
+        loadPlazasOverview();
+      }
     } else if (target === "profile") {
       syncProfileDashboardFromState();
     }
   }
 
   // ==========================================================================
-  // Dashboard 2: Fortune World 13-Region Preview Map (Phase 4 Live)
+  // Dashboard 2: Fortune World 13-Country Illustrated Map & Live Plaza Rooms
   // ==========================================================================
+  async function loadPlazasOverview() {
+    try {
+      const data = await apiFetch("/plazas");
+      if (data && Array.isArray(data.plazas)) {
+        const nextMap = new Map();
+        data.plazas.forEach((p) => nextMap.set(p.id, p));
+        state.worldPlazasMeta = nextMap;
+        renderFortuneWorldMap();
+      }
+    } catch (_) {
+      // Static catalog fallback still renders cleanly.
+    }
+  }
+
   function renderFortuneWorldMap() {
     const container = el["world-map-pins"];
+    const svgLayer = el["world-map-svg-layer"];
+    const quickList = el["world-plaza-quick-list"];
     if (!container) return;
-    container.textContent = "";
 
     const countries = window.TamaCatalog.getFortuneWorldCountries();
-    let selectedObj =
-      countries.find((c) => c.code === state.selectedWorldCountry) || countries[0];
+    const isNight = document.body.classList.contains("theme-night");
+
+    if (svgLayer && window.FortuneWorldMap) {
+      svgLayer.innerHTML = window.FortuneWorldMap.renderFortuneWorldMapSVG(countries, isNight);
+    }
+
+    container.textContent = "";
+    if (quickList) quickList.textContent = "";
+
+    const selectedObj =
+      countries.find(
+        (c) => c.id === state.selectedWorldCountry || c.code === state.selectedWorldCountry
+      ) || countries[0];
+    state.selectedWorldCountry = selectedObj.id;
 
     countries.forEach((country) => {
+      const isSelected = country.id === selectedObj.id;
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "world-map-pin";
-      if (country.code === selectedObj.code) btn.classList.add("selected");
+      if (isSelected) btn.classList.add("selected");
       btn.style.left = `${country.x}%`;
       btn.style.top = `${country.y}%`;
+      btn.title = `${country.name} — ${country.landmark} (Click to select, click again to enter)`;
       btn.textContent = `${country.flag} ${country.name}`;
       btn.addEventListener("click", () => {
-        state.selectedWorldCountry = country.code;
-        renderFortuneWorldMap();
+        if (state.selectedWorldCountry === country.id) {
+          enterPlazaRoom(country.id);
+        } else {
+          state.selectedWorldCountry = country.id;
+          renderFortuneWorldMap();
+        }
       });
       container.appendChild(btn);
+
+      if (quickList) {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "world-quick-pill";
+        if (isSelected) pill.classList.add("active");
+        pill.textContent = `${country.flag} ${country.name} · ${country.landmark}`;
+        pill.addEventListener("click", () => {
+          state.selectedWorldCountry = country.id;
+          enterPlazaRoom(country.id);
+        });
+        quickList.appendChild(pill);
+      }
     });
 
     if (selectedObj) {
+      const meta = state.worldPlazasMeta.get(selectedObj.id) || {};
       el["world-region-name"].textContent = `${selectedObj.flag} ${selectedObj.name}`;
-      el["world-region-hub"].textContent = selectedObj.hub;
+      el["world-region-hub"].textContent = selectedObj.landmark || selectedObj.hub;
+      el["world-region-ambience"].textContent = selectedObj.ambience || "";
+      el["world-region-stats"].textContent =
+        `💬 ${meta.message_count || 0} Plaza Chats · 🏮 ${meta.wishing_count || 0} Wishes · 💼 ${meta.fortune_count || 0} Opportunities`;
+      el["btn-enter-plaza"].textContent = `🚪 Enter ${selectedObj.landmark || selectedObj.name} ▶`;
     }
   }
 
@@ -1150,20 +1301,851 @@
       : "Networking Card: Private (Opt-In Off)";
   }
 
+  function buildSelfPresencePayload() {
+    const prof = state.profile || {};
+    const myPet = state.activePet;
+    const net = prof.networking_profile || {};
+    return {
+      user_id: String(prof.user_id || "self"),
+      display_name: (prof.display_name || "").trim() || "Sanctuary Keeper",
+      avatar_config: window.normalizeAvatarConfig(prof.avatar_config || state.avatarDraft),
+      active_pet: myPet
+        ? {
+            id: myPet.id,
+            name: myPet.name,
+            species: myPet.species,
+            trait_primary: myPet.trait_primary,
+            trait_secondary: myPet.trait_secondary,
+            trait_tertiary: myPet.trait_tertiary,
+            collar_color: myPet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
+            gender: getGenderMeta(myPet).key,
+            primary_trait: myPet.primary_trait || "Prosperous",
+            level: getPetLevel(myPet),
+            age_stage: getPetAgeInfo(myPet).stage_key,
+          }
+        : null,
+      networking_profile: net.show_on_fortune_world ? net : null,
+    };
+  }
+
+  function leavePlazaRealtime() {
+    if (state.plazaChannel && state.supabaseClient) {
+      try {
+        state.supabaseClient.removeChannel(state.plazaChannel);
+      } catch (_) {
+        // Ignore cleanup error.
+      }
+    }
+    state.plazaChannel = null;
+  }
+
+  function exitPlazaRoom() {
+    leavePlazaRealtime();
+    state.activePlazaId = null;
+    state.plazaVisitors = [];
+    state.plazaMessages = [];
+    state.boardPosts = [];
+    el["world-plaza-view"].classList.add("hidden");
+    el["world-map-view"].classList.remove("hidden");
+    renderFortuneWorldMap();
+    loadPlazasOverview();
+  }
+
+  async function enterPlazaRoom(plazaId) {
+    const plaza = window.TamaCatalog.getPlazaById(plazaId);
+    if (!plaza) return;
+
+    leavePlazaRealtime();
+    state.activePlazaId = plaza.id;
+    state.selectedWorldCountry = plaza.id;
+    state.plazaMessages = [];
+    state.boardPosts = [];
+    state.plazaVisitors = [buildSelfPresencePayload()];
+
+    el["world-map-view"].classList.add("hidden");
+    el["world-plaza-view"].classList.remove("hidden");
+    el["plaza-room-title"].textContent = `${plaza.flag} ${plaza.name} · ${plaza.landmark}`;
+    el["plaza-room-ambience"].textContent = plaza.ambience || plaza.hub || "";
+    el["plaza-realtime-badge"].textContent = "Connecting…";
+    hideInlineAlert(el["plaza-chat-error"]);
+    hideInlineAlert(el["board-error"]);
+
+    renderPlazaVisitors();
+    setActiveBoardTab(state.activeBoardType || "wishing", { reload: false });
+
+    await Promise.all([loadPlazaMessages(plaza.id), loadBoardPosts()]);
+    subscribePlazaRealtime(plaza.id);
+  }
+
+  function subscribePlazaRealtime(plazaId) {
+    if (!state.supabaseClient) {
+      el["plaza-realtime-badge"].textContent = "Live Sync (REST)";
+      return;
+    }
+
+    const token = getToken();
+    try {
+      if (token && state.supabaseClient.realtime && typeof state.supabaseClient.realtime.setAuth === "function") {
+        state.supabaseClient.realtime.setAuth(token);
+      }
+    } catch (_) {
+      // Non-fatal if browser client manages session differently.
+    }
+
+    const selfPayload = buildSelfPresencePayload();
+    const presenceKey = selfPayload.user_id || `guest-${Date.now()}`;
+    const debouncedBoardReload = debounce(() => {
+      if (state.activePlazaId === plazaId) loadBoardPosts();
+    }, 350);
+
+    const channel = state.supabaseClient.channel(`fortune-plaza:${plazaId}`, {
+      config: { presence: { key: presenceKey } },
+    });
+
+    channel.on("presence", { event: "sync" }, () => {
+      const presenceState = channel.presenceState();
+      const visitorsByUid = new Map();
+      Object.values(presenceState || {}).forEach((entries) => {
+        if (!Array.isArray(entries) || !entries.length) return;
+        const latest = entries[entries.length - 1];
+        if (latest && latest.user_id) {
+          visitorsByUid.set(String(latest.user_id), latest);
+        }
+      });
+      if (!visitorsByUid.has(selfPayload.user_id)) {
+        visitorsByUid.set(selfPayload.user_id, buildSelfPresencePayload());
+      }
+      state.plazaVisitors = Array.from(visitorsByUid.values());
+      renderPlazaVisitors();
+    });
+
+    channel.on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "v2_plaza_messages",
+        filter: `plaza_id=eq.${plazaId}`,
+      },
+      (payload) => {
+        const row = payload && payload.new;
+        if (!row) return;
+        const exists = state.plazaMessages.some((m) => Number(m.id) === Number(row.id));
+        if (!exists) {
+          const myUid = String((state.profile && state.profile.user_id) || "");
+          state.plazaMessages.push({
+            ...row,
+            user_id: String(row.user_id || ""),
+            is_own_message: String(row.user_id || "") === myUid,
+          });
+          renderPlazaMessages();
+        }
+      }
+    );
+
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "v2_board_posts",
+        filter: `plaza_id=eq.${plazaId}`,
+      },
+      () => {
+        debouncedBoardReload();
+      }
+    );
+
+    channel.subscribe(async (subStatus) => {
+      if (subStatus === "SUBSCRIBED") {
+        el["plaza-realtime-badge"].textContent = "⚡ Realtime Connected";
+        try {
+          await channel.track(buildSelfPresencePayload());
+        } catch (_) {
+          // Non-fatal.
+        }
+      } else if (subStatus === "CHANNEL_ERROR" || subStatus === "TIMED_OUT") {
+        el["plaza-realtime-badge"].textContent = "Live Sync (REST)";
+      }
+    });
+
+    state.plazaChannel = channel;
+  }
+
+  function renderPlazaVisitors() {
+    const grid = el["plaza-visitors-grid"];
+    if (!grid) return;
+    grid.textContent = "";
+
+    const myUid = String((state.profile && state.profile.user_id) || "");
+    const list = state.plazaVisitors.length ? state.plazaVisitors : [buildSelfPresencePayload()];
+    el["plaza-online-count"].textContent = `● ${list.length} Online`;
+
+    list.forEach((v) => {
+      const isSelf = String(v.user_id) === myUid;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "plaza-visitor-chip";
+      if (isSelf) chip.classList.add("is-self");
+
+      const svgs = document.createElement("div");
+      svgs.className = "plaza-visitor-svgs";
+
+      const avDiv = document.createElement("div");
+      avDiv.innerHTML = window.renderAvatarSVG(v.avatar_config || {}, 54);
+      svgs.appendChild(avDiv);
+
+      if (v.active_pet && v.active_pet.species) {
+        const petDiv = document.createElement("div");
+        petDiv.innerHTML = window.renderPetSVG(
+          v.active_pet.species,
+          v.active_pet.trait_primary,
+          v.active_pet.trait_secondary,
+          v.active_pet.trait_tertiary,
+          v.active_pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
+          48,
+          { gender: v.active_pet.gender || "female", stage: v.active_pet.age_stage || "mature" }
+        );
+        svgs.appendChild(petDiv);
+      }
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "plaza-visitor-name";
+      nameSpan.textContent = isSelf ? `${v.display_name || "You"} (You)` : (v.display_name || "Keeper");
+
+      const petLabel = document.createElement("span");
+      petLabel.className = "plaza-visitor-pet-label";
+      if (v.active_pet && v.active_pet.name) {
+        const gSym = v.active_pet.gender === "male" ? "♂" : "♀";
+        petLabel.textContent = `${v.active_pet.name} ${gSym} · LV.${v.active_pet.level || 1}`;
+      } else {
+        petLabel.textContent = "Visiting Plaza";
+      }
+
+      chip.appendChild(svgs);
+      chip.appendChild(nameSpan);
+      chip.appendChild(petLabel);
+      chip.addEventListener("click", () => {
+        if (v.user_id && v.user_id !== "self") {
+          openVisitorModal(v.user_id, v.active_pet ? v.active_pet.id : null);
+        }
+      });
+      grid.appendChild(chip);
+    });
+  }
+
+  async function loadPlazaMessages(plazaId) {
+    hideInlineAlert(el["plaza-chat-error"]);
+    try {
+      const data = await apiFetch(`/plazas/${plazaId}/messages?limit=50`);
+      state.plazaMessages = (data && data.messages) || [];
+      renderPlazaMessages();
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(
+          el["plaza-chat-error"],
+          err.message || "Could not load plaza messages. Ensure v2_2_phase4.sql is applied."
+        );
+      }
+    }
+  }
+
+  function renderPlazaMessages() {
+    const box = el["plaza-chat-messages"];
+    if (!box) return;
+    box.textContent = "";
+
+    if (!state.plazaMessages.length) {
+      const empty = document.createElement("div");
+      empty.className = "dialogue-empty";
+      empty.textContent = "Be the first keeper to say hello in this landmark plaza!";
+      box.appendChild(empty);
+      return;
+    }
+
+    state.plazaMessages.forEach((msg) => {
+      const row = document.createElement("div");
+      row.className = `plaza-msg-row${msg.is_own_message ? " own" : ""}`;
+
+      const avBtn = document.createElement("button");
+      avBtn.type = "button";
+      avBtn.className = "plaza-msg-avatar-btn";
+      avBtn.title = "View keeper & Pet-Friend Match";
+      avBtn.innerHTML = window.renderAvatarSVG(msg.avatar_config || {}, 40);
+      avBtn.addEventListener("click", () => {
+        if (msg.user_id) {
+          openVisitorModal(msg.user_id, msg.pet_snapshot ? msg.pet_snapshot.id : null);
+        }
+      });
+
+      const body = document.createElement("div");
+      body.className = "plaza-msg-body";
+
+      const meta = document.createElement("div");
+      meta.className = "plaza-msg-meta";
+
+      const senderBtn = document.createElement("button");
+      senderBtn.type = "button";
+      senderBtn.className = "plaza-msg-sender";
+      senderBtn.textContent = msg.display_name || "Sanctuary Keeper";
+      senderBtn.addEventListener("click", () => {
+        if (msg.user_id) {
+          openVisitorModal(msg.user_id, msg.pet_snapshot ? msg.pet_snapshot.id : null);
+        }
+      });
+      meta.appendChild(senderBtn);
+
+      if (msg.pet_snapshot && msg.pet_snapshot.name) {
+        const petTag = document.createElement("span");
+        petTag.className = "pixel-chip";
+        const gSym = msg.pet_snapshot.gender === "male" ? "♂" : "♀";
+        petTag.textContent = `${msg.pet_snapshot.name} ${gSym}`;
+        meta.appendChild(petTag);
+      }
+
+      if (msg.created_at) {
+        const timeSpan = document.createElement("span");
+        timeSpan.textContent = formatTimestamp(msg.created_at);
+        meta.appendChild(timeSpan);
+      }
+
+      const textP = document.createElement("p");
+      textP.className = "plaza-msg-text";
+      textP.textContent = msg.content;
+
+      body.appendChild(meta);
+      body.appendChild(textP);
+      row.appendChild(avBtn);
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function handlePlazaChatSubmit(event) {
+    event.preventDefault();
+    if (!state.activePlazaId) return;
+    hideInlineAlert(el["plaza-chat-error"]);
+
+    const content = el["plaza-chat-input"].value.trim();
+    if (!content) return;
+
+    el["btn-plaza-chat-send"].disabled = true;
+    try {
+      const data = await apiFetch(`/plazas/${state.activePlazaId}/messages`, {
+        method: "POST",
+        body: { content },
+      });
+      el["plaza-chat-input"].value = "";
+      if (data && data.message) {
+        const exists = state.plazaMessages.some((m) => Number(m.id) === Number(data.message.id));
+        if (!exists) {
+          state.plazaMessages.push(data.message);
+          renderPlazaMessages();
+        }
+      }
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["plaza-chat-error"], err.message || "Message could not be sent.");
+      }
+    } finally {
+      el["btn-plaza-chat-send"].disabled = false;
+      el["plaza-chat-input"].focus();
+    }
+  }
+
+  // ==========================================================================
+  // Visitor Networking Card Inspector & Pet-Friend Match!
+  // ==========================================================================
+  async function openVisitorModal(targetUserId, targetPetId = null) {
+    hideInlineAlert(el["visitor-error"]);
+    el["visitor-match-result"].classList.add("hidden");
+    el["visitor-match-result"].textContent = "";
+    state.inspectingVisitorUserId = targetUserId;
+    state.inspectingVisitorPetId = targetPetId;
+
+    el["visitor-modal"].classList.remove("hidden");
+    el["btn-pet-friend-match"].disabled = true;
+    el["visitor-networking-box"].textContent = "Loading keeper details…";
+
+    try {
+      const data = await apiFetch(`/social/visitor/${encodeURIComponent(targetUserId)}`);
+      const v = data && data.visitor;
+      if (!v) throw new Error("Visitor not found.");
+
+      el["visitor-display-name"].textContent = v.is_self
+        ? `${v.display_name} (You)`
+        : v.display_name;
+      el["visitor-avatar-svg"].innerHTML = window.renderAvatarSVG(v.avatar_config || {}, 90);
+
+      const pet = v.active_pet || {};
+      if (pet.species) {
+        const gKey = pet.gender === "male" ? "male" : "female";
+        el["visitor-pet-svg"].innerHTML = window.renderPetSVG(
+          pet.species,
+          pet.trait_primary,
+          pet.trait_secondary,
+          pet.trait_tertiary,
+          pet.collar_color || window.TamaCatalog.DEFAULT_COLLAR_COLOR,
+          92,
+          { gender: gKey, stage: pet.age_stage || "mature" }
+        );
+        el["visitor-pet-name"].textContent = pet.name || "Companion";
+        el["visitor-pet-gender"].textContent = gKey === "male" ? "♂" : "♀";
+        el["visitor-pet-gender"].className = `gender-sym ${gKey === "male" ? "gender-male" : "gender-female"}`;
+        el["visitor-pet-meta"].textContent =
+          `LV.${pet.level || 1} · ${pet.primary_trait || "Prosperous"} · ${pet.age_display || ""}`;
+        state.inspectingVisitorPetId = pet.id || targetPetId;
+      } else {
+        el["visitor-pet-svg"].textContent = "🐾";
+        el["visitor-pet-name"].textContent = "No active pet yet";
+        el["visitor-pet-meta"].textContent = "";
+      }
+
+      const netBox = el["visitor-networking-box"];
+      netBox.textContent = "";
+      if (v.networking_profile) {
+        const net = v.networking_profile;
+        const head = document.createElement("div");
+        head.textContent = `💼 Fortune Networking Card · Goal: ${net.networking_goal || "Good Vibes Only"}`;
+        netBox.appendChild(head);
+
+        const metaParts = [net.job_role, net.industry, net.area_city].filter(Boolean);
+        if (metaParts.length) {
+          const mDiv = document.createElement("div");
+          mDiv.textContent = metaParts.join(" · ");
+          netBox.appendChild(mDiv);
+        }
+        if (net.bio) {
+          const bioDiv = document.createElement("div");
+          bioDiv.textContent = net.bio;
+          netBox.appendChild(bioDiv);
+        }
+      } else {
+        netBox.textContent = "🔒 This keeper's optional Fortune Networking Card is private.";
+      }
+
+      if (v.is_self) {
+        el["btn-pet-friend-match"].disabled = true;
+        el["btn-pet-friend-match"].textContent = "Your Sanctuary Profile";
+      } else if (!pet.species) {
+        el["btn-pet-friend-match"].disabled = true;
+        el["btn-pet-friend-match"].textContent = "No Pet to Match";
+      } else if (v.matched_today) {
+        el["btn-pet-friend-match"].disabled = true;
+        el["btn-pet-friend-match"].textContent = `✓ Matched Today (${v.total_matches || 1} total)`;
+      } else {
+        el["btn-pet-friend-match"].disabled = false;
+        el["btn-pet-friend-match"].textContent = "🤝 Pet-Friend Match!";
+      }
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["visitor-error"], err.message || "Could not load visitor card.");
+      }
+    }
+  }
+
+  function closeVisitorModal() {
+    el["visitor-modal"].classList.add("hidden");
+    hideInlineAlert(el["visitor-error"]);
+  }
+
+  async function handlePetFriendMatchClick() {
+    if (!state.inspectingVisitorUserId) return;
+    hideInlineAlert(el["visitor-error"]);
+    el["btn-pet-friend-match"].disabled = true;
+    el["btn-pet-friend-match"].textContent = "✨ Matching…";
+
+    try {
+      const data = await apiFetch("/social/pet-friend", {
+        method: "POST",
+        body: {
+          target_user_id: state.inspectingVisitorUserId,
+          target_pet_id: state.inspectingVisitorPetId || undefined,
+        },
+      });
+
+      const gainsTxt = Object.entries(data.trait_gains || {})
+        .map(([k, v]) => `+${v} ${k}`)
+        .join(", ");
+      const reasonsTxt = (data.reasons || []).join(" · ");
+
+      el["visitor-match-result"].textContent =
+        `✨ ${data.match_tier}! Earned +${data.bond_awarded} Bond (${gainsTxt}). ${reasonsTxt}`;
+      el["visitor-match-result"].classList.remove("hidden");
+      el["btn-pet-friend-match"].textContent = `✓ Matched Today (${data.total_matches || 1} total)`;
+
+      if (data.pet) {
+        syncPetIntoSanctuaryList(data.pet);
+      }
+      showToast(
+        `🤝 Pet-Friend Match: ${data.match_tier} (+${data.bond_awarded} bond)!`,
+        "success",
+        4800
+      );
+
+      if (data.leveled_up && data.golden_fortune_insight && data.pet) {
+        closeVisitorModal();
+        openLevelupModal(data.pet, data.golden_fortune_insight);
+      }
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["visitor-error"], err.message || "Pet-Friend Match failed.");
+        el["btn-pet-friend-match"].disabled = err.status === 429;
+        el["btn-pet-friend-match"].textContent =
+          err.status === 429 ? "✓ Already Matched Today" : "🤝 Pet-Friend Match!";
+      }
+    }
+  }
+
+  // ==========================================================================
+  // Dual Boards: Anonymous Wishing Board & Fortune Opportunities Board
+  // ==========================================================================
+  function populateBoardCategories() {
+    const sel = el["board-category-select"];
+    if (!sel) return;
+    sel.textContent = "";
+    const cats =
+      state.activeBoardType === "wishing"
+        ? window.TamaCatalog.getWishingBoardCategories()
+        : window.TamaCatalog.getFortuneBoardCategories();
+    cats.forEach((cat) => {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      sel.appendChild(opt);
+    });
+  }
+
+  function setActiveBoardTab(boardType, options = {}) {
+    const { reload = true } = options;
+    state.activeBoardType = boardType === "fortune" ? "fortune" : "wishing";
+    const isWishing = state.activeBoardType === "wishing";
+
+    el["btn-board-tab-wishing"].classList.toggle("active", isWishing);
+    el["btn-board-tab-wishing"].setAttribute("aria-selected", String(isWishing));
+    el["btn-board-tab-fortune"].classList.toggle("active", !isWishing);
+    el["btn-board-tab-fortune"].setAttribute("aria-selected", String(!isWishing));
+
+    populateBoardCategories();
+    hideInlineAlert(el["board-error"]);
+
+    if (isWishing) {
+      el["board-content-input"].placeholder =
+        "Write your anonymous luck wish (plain text only — never post URLs, phone numbers, IC, or bank details)…";
+      el["btn-board-submit"].textContent = "🏮 Post Anonymous Wish";
+    } else {
+      el["board-content-input"].placeholder =
+        "Share a job lead, collaboration idea, mentorship note, or good news (plain text only — links to your optional Networking Card)…";
+      el["btn-board-submit"].textContent = "💼 Share on Fortune Board";
+    }
+
+    if (reload && state.activePlazaId) {
+      loadBoardPosts();
+    }
+  }
+
+  async function loadBoardPosts() {
+    if (!state.activePlazaId) return;
+    hideInlineAlert(el["board-error"]);
+    try {
+      const data = await apiFetch(
+        `/boards/posts?plaza_id=${encodeURIComponent(state.activePlazaId)}&board_type=${state.activeBoardType}`
+      );
+      state.boardPosts = (data && data.posts) || [];
+      state.boardDailyRemaining = Number(data && data.daily_posts_remaining != null ? data.daily_posts_remaining : 3);
+      el["board-daily-quota"].textContent =
+        `${state.boardDailyRemaining} / ${Number((data && data.daily_posts_limit) || 3)} posts left today (GMT+8)`;
+      renderBoardPosts();
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(
+          el["board-error"],
+          err.message || "Could not load board posts. Ensure v2_2_phase4.sql is applied."
+        );
+      }
+    }
+  }
+
+  function renderBoardPosts() {
+    const list = el["board-posts-list"];
+    if (!list) return;
+    list.textContent = "";
+
+    if (!state.boardPosts.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-list-msg";
+      empty.textContent =
+        state.activeBoardType === "wishing"
+          ? "No anonymous wishes on this plaza's lantern board yet. Share the first wish above!"
+          : "No opportunities or good news shared here yet. Post the first one above!";
+      list.appendChild(empty);
+      return;
+    }
+
+    state.boardPosts.forEach((post) => {
+      const card = document.createElement("article");
+      card.className = `board-post-card ${post.board_type === "wishing" ? "board-wishing" : "board-fortune"}`;
+
+      const head = document.createElement("div");
+      head.className = "board-post-head";
+
+      const authorWrap = document.createElement("div");
+      authorWrap.className = "board-author-wrap";
+
+      if (post.is_anonymous || post.board_type === "wishing") {
+        const anonBadge = document.createElement("span");
+        anonBadge.className = "pixel-badge badge-gold";
+        anonBadge.textContent = "🏮 Anonymous Keeper";
+        authorWrap.appendChild(anonBadge);
+      } else {
+        const avSpan = document.createElement("span");
+        avSpan.innerHTML = window.renderAvatarSVG(post.avatar_config || {}, 32);
+        authorWrap.appendChild(avSpan);
+
+        const nameBtn = document.createElement("button");
+        nameBtn.type = "button";
+        nameBtn.className = "board-author-btn";
+        nameBtn.textContent = post.display_name || "Sanctuary Keeper";
+        nameBtn.addEventListener("click", () => {
+          if (post.user_id) openVisitorModal(post.user_id);
+        });
+        authorWrap.appendChild(nameBtn);
+      }
+
+      const catBadge = document.createElement("span");
+      catBadge.className = "pixel-badge badge-sky";
+      catBadge.textContent = post.category || "General";
+
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "studio-hint";
+      timeSpan.textContent = formatTimestamp(post.created_at);
+
+      head.appendChild(authorWrap);
+      head.appendChild(catBadge);
+      head.appendChild(timeSpan);
+      card.appendChild(head);
+
+      const contentP = document.createElement("p");
+      contentP.className = "board-post-content";
+      contentP.textContent = post.content;
+      card.appendChild(contentP);
+
+      // On Fortune Board, show linked optional Networking Card summary if author opted in
+      if (!post.is_anonymous && post.networking_snapshot) {
+        const ns = post.networking_snapshot;
+        const parts = [ns.job_role, ns.industry, ns.area_city, ns.networking_goal].filter(Boolean);
+        if (parts.length) {
+          const netLine = document.createElement("div");
+          netLine.className = "board-net-pill";
+          netLine.textContent = `💼 ${parts.join(" · ")}`;
+          card.appendChild(netLine);
+        }
+      }
+
+      // On Wishing Board, show safe moderated blessings without exposing wisher identity
+      if (post.board_type === "wishing" && Array.isArray(post.blessings) && post.blessings.length) {
+        const bBox = document.createElement("div");
+        bBox.className = "board-blessings-box";
+        post.blessings.forEach((b) => {
+          const line = document.createElement("div");
+          line.textContent = `✨ ${b.sender_display_name}: “${b.message}”`;
+          bBox.appendChild(line);
+        });
+        card.appendChild(bBox);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "board-post-actions";
+
+      if (post.board_type === "wishing") {
+        const blessBtn = document.createElement("button");
+        blessBtn.type = "button";
+        blessBtn.className = post.has_blessed
+          ? "rpg-btn rpg-btn-soft rpg-btn-xs"
+          : "rpg-btn rpg-btn-gold rpg-btn-xs";
+        blessBtn.disabled = Boolean(post.has_blessed);
+        const cnt = Number(post.fulfilled_by_count || 0);
+        blessBtn.textContent = post.has_blessed
+          ? `✓ Blessed (${cnt})`
+          : `✨ Send Blessing / Offer to Fulfill (${cnt})`;
+        blessBtn.addEventListener("click", () => openBlessModal(post));
+        actions.appendChild(blessBtn);
+      } else {
+        const viewBtn = document.createElement("button");
+        viewBtn.type = "button";
+        viewBtn.className = "rpg-btn rpg-btn-cream rpg-btn-xs";
+        viewBtn.textContent = "🤝 View Keeper & Match";
+        viewBtn.addEventListener("click", () => {
+          if (post.user_id) openVisitorModal(post.user_id);
+        });
+        actions.appendChild(viewBtn);
+      }
+
+      const reportBtn = document.createElement("button");
+      reportBtn.type = "button";
+      reportBtn.className = "rpg-btn rpg-btn-coral-outline rpg-btn-xs";
+      reportBtn.disabled = Boolean(post.has_reported);
+      reportBtn.textContent = post.has_reported ? "Reported" : "⚑ Report";
+      reportBtn.addEventListener("click", () => openReportModal(post.id));
+      actions.appendChild(reportBtn);
+
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
+  async function handleBoardPostSubmit(event) {
+    event.preventDefault();
+    if (!state.activePlazaId) return;
+    hideInlineAlert(el["board-error"]);
+
+    const content = el["board-content-input"].value.trim();
+    if (content.length < 3) {
+      showInlineAlert(el["board-error"], "Please write at least 3 characters.");
+      return;
+    }
+
+    el["btn-board-submit"].disabled = true;
+    const origText = el["btn-board-submit"].textContent;
+    el["btn-board-submit"].textContent = "🛡️ Checking Safety Shield…";
+
+    try {
+      const data = await apiFetch("/boards/posts", {
+        method: "POST",
+        body: {
+          plaza_id: state.activePlazaId,
+          board_type: state.activeBoardType,
+          category: el["board-category-select"].value || "Good Vibes",
+          content,
+          is_anonymous: state.activeBoardType === "wishing",
+        },
+      });
+      el["board-content-input"].value = "";
+      el["board-char-count"].textContent = "0 / 400";
+      showToast(
+        state.activeBoardType === "wishing"
+          ? "🏮 Anonymous wish posted to the Wishing Board!"
+          : "💼 Shared on the Fortune Board!",
+        "success"
+      );
+      if (data && data.post) {
+        state.boardPosts = [data.post, ...state.boardPosts.filter((p) => p.id !== data.post.id)];
+        state.boardDailyRemaining = Number(data.daily_posts_remaining ?? Math.max(0, state.boardDailyRemaining - 1));
+        el["board-daily-quota"].textContent =
+          `${state.boardDailyRemaining} / ${Number(data.daily_posts_limit || 3)} posts left today (GMT+8)`;
+        renderBoardPosts();
+      } else {
+        await loadBoardPosts();
+      }
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["board-error"], err.message || "Post could not be published.");
+      }
+    } finally {
+      el["btn-board-submit"].disabled = false;
+      el["btn-board-submit"].textContent = origText;
+    }
+  }
+
+  function openBlessModal(post) {
+    state.blessingPostId = post.id;
+    hideInlineAlert(el["bless-error"]);
+    el["bless-wish-quote"].textContent = `“${post.content}”`;
+    el["bless-message-input"].value = "Sending warm blessings and steady good timing your way!";
+    el["bless-post-modal"].classList.remove("hidden");
+  }
+
+  function closeBlessModal() {
+    el["bless-post-modal"].classList.add("hidden");
+    state.blessingPostId = null;
+  }
+
+  async function handleBlessSubmit(event) {
+    event.preventDefault();
+    if (!state.blessingPostId) return;
+    hideInlineAlert(el["bless-error"]);
+
+    const msg = el["bless-message-input"].value.trim();
+    if (msg.length < 2) {
+      showInlineAlert(el["bless-error"], "Please write a short encouraging blessing.");
+      return;
+    }
+
+    el["btn-submit-bless"].disabled = true;
+    try {
+      const data = await apiFetch(`/boards/posts/${state.blessingPostId}/bless`, {
+        method: "POST",
+        body: { message: msg },
+      });
+      closeBlessModal();
+      showToast(data.message || "✨ Blessing sent safely!", "success");
+      await loadBoardPosts();
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["bless-error"], err.message || "Could not send blessing.");
+      }
+    } finally {
+      el["btn-submit-bless"].disabled = false;
+    }
+  }
+
+  function openReportModal(postId) {
+    state.reportingPostId = postId;
+    hideInlineAlert(el["report-error"]);
+    el["report-post-modal"].classList.remove("hidden");
+  }
+
+  function closeReportModal() {
+    el["report-post-modal"].classList.add("hidden");
+    state.reportingPostId = null;
+  }
+
+  async function handleReportSubmit(event) {
+    event.preventDefault();
+    if (!state.reportingPostId) return;
+    hideInlineAlert(el["report-error"]);
+
+    el["btn-submit-report"].disabled = true;
+    try {
+      const data = await apiFetch(`/boards/posts/${state.reportingPostId}/report`, {
+        method: "POST",
+        body: { reason: el["report-reason-select"].value },
+      });
+      closeReportModal();
+      showToast(data.message || "Report submitted.", data.is_hidden ? "info" : "success", 4800);
+      await loadBoardPosts();
+    } catch (err) {
+      if (!err.handledAuth) {
+        showInlineAlert(el["report-error"], err.message || "Could not submit report.");
+      }
+    } finally {
+      el["btn-submit-report"].disabled = false;
+    }
+  }
+
   // ==========================================================================
   // Dashboard 3: My Profile — Custom SVG Avatar & Fortune Networking Card
   // ==========================================================================
   function renderAvatarChipRow(container, options, selectedKey, onSelect) {
+    if (!container) return;
     container.textContent = "";
-    options.forEach((opt) => {
+    (options || []).forEach((opt) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "avatar-chip";
-      if (opt.key === selectedKey) btn.classList.add("selected");
+      const isSelected = opt.key === selectedKey;
+      if (isSelected) btn.classList.add("selected");
+      btn.setAttribute("aria-pressed", String(isSelected));
       if (opt.hex) {
         const dot = document.createElement("span");
         dot.className = "swatch-dot";
-        dot.style.backgroundColor = opt.hex;
+        if (opt.accent_hex) {
+          dot.style.background = `linear-gradient(135deg, ${opt.hex} 60%, ${opt.accent_hex} 60%)`;
+        } else {
+          dot.style.backgroundColor = opt.hex;
+        }
         btn.appendChild(dot);
       }
       const txt = document.createElement("span");
@@ -1174,39 +2156,100 @@
     });
   }
 
+  function handleAvatarGenderChange(nextGender) {
+    const targetGender = nextGender === "male" ? "male" : "female";
+    const current = window.normalizeAvatarConfig(state.avatarDraft);
+    if (current.gender === targetGender) return;
+
+    // Remember the current gender's picks during this session
+    state.avatarMemoryByGender[current.gender] = { ...current };
+
+    // Restore saved picks for the target gender or fall back to its valid preset #1
+    const base =
+      state.avatarMemoryByGender[targetGender] ||
+      window.TamaCatalog.getDefaultAvatarConfig(targetGender);
+
+    state.avatarDraft = window.normalizeAvatarConfig({
+      ...base,
+      gender: targetGender,
+      skinTone: current.skinTone,
+      eyewear: current.eyewear,
+    });
+    state.avatarMemoryByGender[targetGender] = { ...state.avatarDraft };
+
+    renderAvatarBuilderControls();
+    renderAvatarPreviews();
+  }
+
+  function updateAvatarDraftField(field, value) {
+    state.avatarDraft = window.normalizeAvatarConfig({
+      ...state.avatarDraft,
+      [field]: value,
+    });
+    state.avatarMemoryByGender[state.avatarDraft.gender] = { ...state.avatarDraft };
+    renderAvatarBuilderControls();
+    renderAvatarPreviews();
+  }
+
   function renderAvatarBuilderControls() {
-    const opts = window.TamaCatalog.getAvatarOptions();
-    renderAvatarChipRow(el["avatar-gender-options"], opts.gender, state.avatarDraft.gender, (k) => {
-      state.avatarDraft.gender = k;
-      renderAvatarBuilderControls();
-      renderAvatarPreviews();
-    });
-    renderAvatarChipRow(el["avatar-skin-options"], opts.skin_tone, state.avatarDraft.skin_tone, (k) => {
-      state.avatarDraft.skin_tone = k;
-      renderAvatarBuilderControls();
-      renderAvatarPreviews();
-    });
-    renderAvatarChipRow(el["avatar-hair-options"], opts.hairstyle, state.avatarDraft.hairstyle, (k) => {
-      state.avatarDraft.hairstyle = k;
-      renderAvatarBuilderControls();
-      renderAvatarPreviews();
-    });
-    renderAvatarChipRow(el["avatar-attire-options"], opts.attire, state.avatarDraft.attire, (k) => {
-      state.avatarDraft.attire = k;
-      renderAvatarBuilderControls();
-      renderAvatarPreviews();
-    });
-    renderAvatarChipRow(el["avatar-accessory-options"], opts.accessory, state.avatarDraft.accessory, (k) => {
-      state.avatarDraft.accessory = k;
-      renderAvatarBuilderControls();
-      renderAvatarPreviews();
-    });
+    state.avatarDraft = window.normalizeAvatarConfig(state.avatarDraft);
+    const opts = window.TamaCatalog.getAvatarOptionsForGender(state.avatarDraft.gender);
+
+    renderAvatarChipRow(
+      el["avatar-gender-options"],
+      opts.gender,
+      state.avatarDraft.gender,
+      handleAvatarGenderChange
+    );
+    renderAvatarChipRow(
+      el["avatar-skin-options"],
+      opts.skinTone,
+      state.avatarDraft.skinTone,
+      (k) => updateAvatarDraftField("skinTone", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-hair-options"],
+      opts.hairstyle,
+      state.avatarDraft.hairstyle,
+      (k) => updateAvatarDraftField("hairstyle", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-hair-color-options"],
+      opts.hairColor,
+      state.avatarDraft.hairColor,
+      (k) => updateAvatarDraftField("hairColor", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-attire-options"],
+      opts.attire,
+      state.avatarDraft.attire,
+      (k) => updateAvatarDraftField("attire", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-attire-color-options"],
+      opts.attireColor,
+      state.avatarDraft.attireColor,
+      (k) => updateAvatarDraftField("attireColor", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-eyewear-options"],
+      opts.eyewear,
+      state.avatarDraft.eyewear,
+      (k) => updateAvatarDraftField("eyewear", k)
+    );
+    renderAvatarChipRow(
+      el["avatar-headgear-options"],
+      opts.headgear,
+      state.avatarDraft.headgear,
+      (k) => updateAvatarDraftField("headgear", k)
+    );
   }
 
   function renderAvatarPreviews() {
-    el["profile-avatar-preview"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 136);
-    el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 24);
-    el["net-preview-avatar"].innerHTML = window.renderAvatarSVG(state.avatarDraft, 62);
+    const normalized = window.normalizeAvatarConfig(state.avatarDraft);
+    el["profile-avatar-preview"].innerHTML = window.renderAvatarSVG(normalized, 172);
+    el["nav-avatar-thumb"].innerHTML = window.renderAvatarSVG(normalized, 26);
+    el["net-preview-avatar"].innerHTML = window.renderAvatarSVG(normalized, 72);
   }
 
   function updateNetworkingCardPreview() {
@@ -1248,15 +2291,23 @@
     hideInlineAlert(el["profile-avatar-feedback"]);
     el["btn-save-avatar"].disabled = true;
     try {
+      const normalized = window.normalizeAvatarConfig(state.avatarDraft);
       const data = await apiFetch("/profile", {
         method: "PATCH",
         body: {
           display_name: el["profile-display-name"].value.trim(),
-          avatar_config: state.avatarDraft,
+          avatar_config: normalized,
         },
       });
       state.profile = data.profile || state.profile;
       renderProfileBar();
+      if (state.plazaChannel && typeof state.plazaChannel.track === "function") {
+        try {
+          await state.plazaChannel.track(buildSelfPresencePayload());
+        } catch (_) {
+          // Non-fatal if realtime presence is offline.
+        }
+      }
       showInlineAlert(el["profile-avatar-feedback"], "Avatar and display name saved!", "success");
       showToast("Saved your custom sanctuary avatar!", "success");
     } catch (err) {
@@ -1484,6 +2535,8 @@
   }
 
   function switchToAuthView() {
+    leavePlazaRealtime();
+    state.activePlazaId = null;
     el["auth-view"].classList.remove("hidden");
     el["app-view"].classList.add("hidden");
     el["header-auth-actions"].classList.add("hidden");
@@ -1494,6 +2547,9 @@
     closeReleaseModal();
     closeAccountModal();
     closeLevelupModal();
+    closeVisitorModal();
+    closeBlessModal();
+    closeReportModal();
     renderGuestCarousel();
     restartGuestCarouselAuto();
   }
@@ -1521,7 +2577,7 @@
     el["auth-consent-checkbox"].checked = false;
 
     el["btn-auth-submit"].textContent = isLogin
-      ? "Enter Lucky Tails Sanctuary ▶"
+      ? "Enter Kounkaie ▶"
       : "Create Account (18+) ★";
     el["auth-password"].setAttribute(
       "autocomplete",
@@ -1582,7 +2638,7 @@
       if (data && data.access_token) {
         setToken(data.access_token);
         el["auth-password"].value = "";
-        showToast("Welcome to Tama-Neko: Lucky Tails Sanctuary!", "success");
+        showToast("Welcome to Tama-Neko 2: Kounkaie!", "success");
         await enterAuthenticatedApp();
       } else if (data && data.needs_email_confirmation) {
         showInlineAlert(
@@ -1606,7 +2662,7 @@
     setToken("");
     resetAppState();
     switchToAuthView();
-    showToast("Signed out of Lucky Tails Sanctuary.", "info");
+    showToast("Signed out of Tama-Neko 2.", "info");
   }
 
   async function enterAuthenticatedApp() {
@@ -1893,7 +2949,7 @@
     const emptyChat = document.createElement("div");
     emptyChat.className = "dialogue-empty";
     emptyChat.textContent =
-      "Adopt a lucky companion from the Wishing Bowl to welcome them to Lucky Tails Sanctuary!";
+      "Adopt a lucky companion from the Wishing Bowl to welcome them to Kounkaie!";
     el["chat-messages"].appendChild(emptyChat);
 
     state.facts = [];
@@ -2435,7 +3491,7 @@
     try {
       const data = await apiFetch(`/pets/${targetId}`, { method: "DELETE" });
       closeReleaseModal();
-      showToast(`Released "${targetName}" from Lucky Tails Sanctuary.`, "info");
+      showToast(`Released "${targetName}" from Kounkaie.`, "info");
 
       await refreshOwnedComboIndex();
       state.activePetId = data.promoted_active_pet_id || null;
@@ -3572,6 +4628,43 @@
     el["nav-btn-profile"].addEventListener("click", () => setActiveDashboard("profile"));
     el["btn-world-goto-profile"].addEventListener("click", () => setActiveDashboard("profile"));
 
+    // Fortune World Overworld Map, Plaza Rooms, Pet-Friend Match & Dual Boards
+    el["btn-enter-plaza"].addEventListener("click", () => enterPlazaRoom(state.selectedWorldCountry));
+    el["btn-exit-plaza"].addEventListener("click", exitPlazaRoom);
+    el["plaza-chat-form"].addEventListener("submit", handlePlazaChatSubmit);
+    el["btn-board-tab-wishing"].addEventListener("click", () => setActiveBoardTab("wishing"));
+    el["btn-board-tab-fortune"].addEventListener("click", () => setActiveBoardTab("fortune"));
+    el["board-content-input"].addEventListener("input", () => {
+      el["board-char-count"].textContent = `${el["board-content-input"].value.length} / 400`;
+    });
+    el["board-post-form"].addEventListener("submit", handleBoardPostSubmit);
+
+    // Visitor Card, Blessing & Report Modals
+    el["btn-close-visitor"].addEventListener("click", closeVisitorModal);
+    el["btn-ok-visitor"].addEventListener("click", closeVisitorModal);
+    el["btn-pet-friend-match"].addEventListener("click", handlePetFriendMatchClick);
+    el["visitor-modal"].addEventListener("click", (event) => {
+      if (event.target === el["visitor-modal"]) closeVisitorModal();
+    });
+
+    el["btn-close-bless"].addEventListener("click", closeBlessModal);
+    el["btn-cancel-bless"].addEventListener("click", closeBlessModal);
+    el["bless-quick-chips"].addEventListener("click", (event) => {
+      const chip = event.target.closest("button[data-msg]");
+      if (chip) el["bless-message-input"].value = chip.getAttribute("data-msg") || "";
+    });
+    el["bless-form"].addEventListener("submit", handleBlessSubmit);
+    el["bless-post-modal"].addEventListener("click", (event) => {
+      if (event.target === el["bless-post-modal"]) closeBlessModal();
+    });
+
+    el["btn-close-report"].addEventListener("click", closeReportModal);
+    el["btn-cancel-report"].addEventListener("click", closeReportModal);
+    el["report-form"].addEventListener("submit", handleReportSubmit);
+    el["report-post-modal"].addEventListener("click", (event) => {
+      if (event.target === el["report-post-modal"]) closeReportModal();
+    });
+
     // Preview Age Stage Dropdown (Visual Only)
     el["pet-age-preview-select"].addEventListener("change", () => {
       state.agePreviewStage = el["pet-age-preview-select"].value || "";
@@ -3772,6 +4865,9 @@
       if (event.key !== "Escape") return;
       if (!el["legal-modal"].classList.contains("hidden")) closeLegalModal();
       else if (!el["recovery-modal"].classList.contains("hidden")) closeRecoveryModal();
+      else if (!el["report-post-modal"].classList.contains("hidden")) closeReportModal();
+      else if (!el["bless-post-modal"].classList.contains("hidden")) closeBlessModal();
+      else if (!el["visitor-modal"].classList.contains("hidden")) closeVisitorModal();
       else if (!el["account-modal"].classList.contains("hidden")) closeAccountModal();
       else if (!el["wish-reveal-modal"].classList.contains("hidden")) closeWishRevealModal();
       else if (!el["levelup-modal"].classList.contains("hidden")) closeLevelupModal();

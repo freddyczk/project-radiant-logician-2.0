@@ -1,5 +1,5 @@
 /**
- * Tama-Neko v2.2 Phase 2 — 12-Species Regional Catalog, 8 Traits, 5-Stage Aging & Avatar Client
+ * Tama-Neko 2: Kounkaie — 12-Species Regional Catalog, 8 Traits, 5-Stage Aging & Avatar Client
  *
  * Mirrors `backend/catalog.py` 1-to-1:
  *   12 SEA & East Asia species x 6 coat colors x 3 patterns x 5 accessories x 5 collars = 5,400 combos
@@ -257,7 +257,7 @@
       active_period: "day",
       region: "Legacy Sanctuary Companion",
       origin: "Classic v2.1 companion symbolizing peace and clear communication",
-      lucky_story: "Honored as a legacy Lucky Tails companion bringing calm bearings.",
+      lucky_story: "Honored as a legacy Kounkaie companion bringing calm bearings.",
       modern_meaning: "Peace of mind, welcome news, and clear communication.",
     },
     hamster: {
@@ -269,7 +269,7 @@
       active_period: "night",
       region: "Legacy Sanctuary Companion",
       origin: "Classic v2.1 pocket companion symbolizing cozy thrift and preparation",
-      lucky_story: "Honored as a legacy Lucky Tails companion with smart saving habits.",
+      lucky_story: "Honored as a legacy Kounkaie companion with smart saving habits.",
       modern_meaning: "Resourcefulness, smart saving habits, and cozy prosperity.",
     },
   };
@@ -329,34 +329,107 @@
       { key: "female", label: "Female ♀" },
       { key: "male", label: "Male ♂" },
     ],
-    skin_tone: [
-      { key: "porcelain", label: "Porcelain Ivory", hex: "#FDE8D7", shadow_hex: "#EBC8AE" },
-      { key: "warm_peach", label: "Warm Peach", hex: "#F6CFAF", shadow_hex: "#DDA882" },
-      { key: "golden_honey", label: "Golden Tan", hex: "#DFAD7C", shadow_hex: "#C18A56" },
-      { key: "caramel", label: "Caramel Bronze", hex: "#B5794C", shadow_hex: "#925B34" },
-      { key: "espresso", label: "Deep Espresso", hex: "#7A4B31", shadow_hex: "#593420" },
+    skinTone: [
+      { key: "porcelain", label: "Porcelain Ivory", hex: "#FDE8D7", shadow_hex: "#EAC4A9", highlight_hex: "#FFF5EC" },
+      { key: "warm_peach", label: "Warm Peach", hex: "#F6CFAF", shadow_hex: "#DDA47D", highlight_hex: "#FFE4CE" },
+      { key: "golden_tan", label: "Golden Tan", hex: "#DFAD7C", shadow_hex: "#BE8550", highlight_hex: "#F1C89E" },
+      { key: "caramel", label: "Caramel Bronze", hex: "#B5794C", shadow_hex: "#8F562E", highlight_hex: "#CF956A" },
+      { key: "espresso", label: "Deep Espresso", hex: "#7A4B31", shadow_hex: "#57311D", highlight_hex: "#966144" },
     ],
-    hairstyle: [
-      { key: "classic_bob", label: "Classic Bob", hex: "#2D2A32" },
-      { key: "flowing_long", label: "Flowing Long", hex: "#4A3228" },
-      { key: "spiky_short", label: "Spiky Short", hex: "#1F2937" },
-      { key: "cozy_bun", label: "Cozy Top Bun", hex: "#5C3A21" },
-      { key: "wavy_part", label: "Wavy Side Part", hex: "#6B4423" },
-      { key: "twin_puffs", label: "Twin Puffs", hex: "#3B2847" },
-    ],
-    attire: [
-      { key: "hoodie", label: "Sanctuary Hoodie", hex: "#10B981", accent_hex: "#F59E0B" },
-      { key: "haori", label: "Lucky Haori", hex: "#1E3A8A", accent_hex: "#FBBF24" },
-      { key: "blazer", label: "Smart Blazer", hex: "#334155", accent_hex: "#F8FAFC" },
-      { key: "sweater", label: "Cozy Sweater", hex: "#F472B6", accent_hex: "#FFFBEB" },
-      { key: "batik", label: "Nusantara Batik", hex: "#B45309", accent_hex: "#FDE68A" },
-    ],
-    accessory: [
+    eyewear: [
       { key: "none", label: "None" },
-      { key: "glasses", label: "Round Glasses" },
-      { key: "cap", label: "Sanctuary Cap" },
-      { key: "scarf", label: "Lucky Scarf" },
+      { key: "retro_round", label: "Retro Round Glasses" },
+      { key: "clear_frames", label: "Cute Clear Frames" },
+      { key: "wire_rim", label: "Stylish Wire-Rim" },
+      { key: "half_rim", label: "Half-Rim Browline" },
+      { key: "tinted_shades", label: "Cool Tinted Shades" },
     ],
+    byGender: {
+      male: {
+        hairstyle: [
+          { key: "comma_hair", label: "Soft K-Pop Comma Hair" },
+          { key: "wolf_cut", label: "Fluffy Wolf Cut" },
+          { key: "curtain_bangs", label: "Textured Curtain Bangs" },
+          { key: "side_swept_crop", label: "Handsome Side-Swept Crop" },
+          { key: "messy_shaggy", label: "Cute Messy Shaggy" },
+          { key: "quiff_undercut", label: "Neat Quiff Undercut" },
+        ],
+        hairColor: [
+          { key: "espresso_black", label: "Espresso Black", hex: "#2C2729", shadow_hex: "#1A1618", highlight_hex: "#554D52" },
+          { key: "warm_chestnut", label: "Warm Chestnut", hex: "#6E422C", shadow_hex: "#4D2B1B", highlight_hex: "#9B674B" },
+          { key: "ash_mocha", label: "Ash Mocha", hex: "#6A5A52", shadow_hex: "#4B3E38", highlight_hex: "#96847B" },
+          { key: "silver_slate", label: "Soft Silver Slate", hex: "#8F9AA8", shadow_hex: "#647080", highlight_hex: "#C3CCD6" },
+          { key: "honey_brown", label: "Honey Brown", hex: "#A5703E", shadow_hex: "#7B4E24", highlight_hex: "#D09D68" },
+          { key: "midnight_navy", label: "Midnight Navy", hex: "#283655", shadow_hex: "#182238", highlight_hex: "#4B608C" },
+        ],
+        attire: [
+          { key: "varsity_jacket", label: "Lucky Varsity Jacket" },
+          { key: "smart_blazer", label: "Smart Casual Blazer" },
+          { key: "knit_overshirt", label: "Cozy Knit Overshirt" },
+          { key: "zip_hoodie", label: "Streetwear Zip Hoodie" },
+          { key: "batik_shirt", label: "Modern Nusantara Batik Shirt" },
+          { key: "cardigan_vest", label: "Preppy Cardigan Vest" },
+        ],
+        attireColor: [
+          { key: "royal_navy", label: "Royal Navy", hex: "#264273", shadow_hex: "#1A2F54", accent_hex: "#F6C85F" },
+          { key: "forest_sage", label: "Forest Sage", hex: "#3B7A5D", shadow_hex: "#285741", accent_hex: "#FDE68A" },
+          { key: "imperial_gold", label: "Imperial Gold", hex: "#D99B26", shadow_hex: "#AA7514", accent_hex: "#FFF8E7" },
+          { key: "charcoal_slate", label: "Charcoal Slate", hex: "#475569", shadow_hex: "#2E3847", accent_hex: "#E2E8F0" },
+          { key: "terracotta_brick", label: "Terracotta Brick", hex: "#C45B3F", shadow_hex: "#963E28", accent_hex: "#FDE8D0" },
+          { key: "crisp_cream", label: "Crisp Cream", hex: "#EFE6D4", shadow_hex: "#D5C7AE", accent_hex: "#2D4A6E" },
+        ],
+        headgear: [
+          { key: "none", label: "None" },
+          { key: "neko_ears", label: "Neko Cat Ears" },
+          { key: "sanctuary_cap", label: "Sanctuary Cap" },
+          { key: "lucky_scarf", label: "Lucky Scarf" },
+          { key: "sporty_bandana", label: "Sporty Bandana" },
+          { key: "fisherman_beanie", label: "Cozy Fisherman Beanie" },
+        ],
+      },
+      female: {
+        hairstyle: [
+          { key: "airy_long", label: "Airy Layered Long" },
+          { key: "wavy_bob", label: "Fluffy Wavy Bob" },
+          { key: "half_up_ribbon", label: "Half-Up Ribbon Waves" },
+          { key: "high_twin_tails", label: "Cute High Twin Tails" },
+          { key: "korean_lob", label: "Pretty Korean Lob" },
+          { key: "braided_ponytail", label: "Side-Swept Braided Ponytail" },
+        ],
+        hairColor: [
+          { key: "cocoa_black", label: "Soft Cocoa Black", hex: "#332B2E", shadow_hex: "#1F191C", highlight_hex: "#61555A" },
+          { key: "caramel_milk_tea", label: "Caramel Milk Tea", hex: "#B68356", shadow_hex: "#8C5E36", highlight_hex: "#DFB388" },
+          { key: "rose_brown", label: "Rose Brown", hex: "#8E545A", shadow_hex: "#65353B", highlight_hex: "#BE8288" },
+          { key: "honey_gold", label: "Honey Gold", hex: "#D5A353", shadow_hex: "#A87A30", highlight_hex: "#F5CE86" },
+          { key: "lavender_ash", label: "Lavender Ash", hex: "#8C82A6", shadow_hex: "#645B7D", highlight_hex: "#BDB4D4" },
+          { key: "berry_plum", label: "Berry Plum", hex: "#6B3654", shadow_hex: "#482037", highlight_hex: "#9C5D82" },
+        ],
+        attire: [
+          { key: "academy_cardigan", label: "Kawaii Academy Cardigan" },
+          { key: "cropped_hoodie", label: "Pastel Cropped Hoodie" },
+          { key: "puff_blouse", label: "Puff-Sleeve Sanctuary Blouse" },
+          { key: "tailored_blazer", label: "Chic Tailored Blazer" },
+          { key: "kebaya_batik", label: "Modern Nusantara Kebaya/Batik" },
+          { key: "sweater_vest", label: "Cute Knit Sweater Vest" },
+        ],
+        attireColor: [
+          { key: "blossom_pink", label: "Blossom Pink", hex: "#F28FB0", shadow_hex: "#D6678D", accent_hex: "#FFFDF7" },
+          { key: "buttercream_gold", label: "Buttercream Gold", hex: "#F2C96B", shadow_hex: "#D4A440", accent_hex: "#FFFBEB" },
+          { key: "sage_mint", label: "Sage Mint", hex: "#7BC4A4", shadow_hex: "#529C7D", accent_hex: "#FFFDF7" },
+          { key: "sky_lavender", label: "Sky Lavender", hex: "#A59CE3", shadow_hex: "#7D73C4", accent_hex: "#FEF3C7" },
+          { key: "crimson_berry", label: "Crimson Berry", hex: "#C94563", shadow_hex: "#9B2B45", accent_hex: "#FDE68A" },
+          { key: "ivory_pearl", label: "Ivory Pearl", hex: "#F5EFE3", shadow_hex: "#DDD2BF", accent_hex: "#E07A96" },
+        ],
+        headgear: [
+          { key: "none", label: "None" },
+          { key: "neko_ears", label: "Neko Cat Ears" },
+          { key: "sanctuary_beret", label: "Sanctuary Beret" },
+          { key: "blossom_clip", label: "Blossom Hair Clip / Bow" },
+          { key: "lucky_scarf", label: "Lucky Scarf" },
+          { key: "pastel_beanie", label: "Pastel Knit Beanie" },
+        ],
+      },
+    },
   };
 
   const FALLBACK_NETWORKING_GOALS = [
@@ -368,19 +441,37 @@
   ];
 
   const FALLBACK_COUNTRIES = [
-    { code: "MY", name: "Malaysia", hub: "Kuala Lumpur & Penang", flag: "🇲🇾", x: 38, y: 76 },
-    { code: "SG", name: "Singapore", hub: "Marina & Tiong Bahru", flag: "🇸🇬", x: 42, y: 82 },
-    { code: "ID", name: "Indonesia", hub: "Jakarta & Bali", flag: "🇮🇩", x: 50, y: 88 },
-    { code: "TH", name: "Thailand", hub: "Bangkok & Chiang Mai", flag: "🇹🇭", x: 35, y: 58 },
-    { code: "VN", name: "Vietnam", hub: "Ho Chi Minh & Hanoi", flag: "🇻🇳", x: 46, y: 56 },
-    { code: "PH", name: "Philippines", hub: "Manila & Cebu", flag: "🇵🇭", x: 63, y: 64 },
-    { code: "BN", name: "Brunei", hub: "Bandar Seri Begawan", flag: "🇧🇳", x: 55, y: 76 },
-    { code: "KH", name: "Cambodia", hub: "Phnom Penh", flag: "🇰🇭", x: 41, y: 63 },
-    { code: "CN", name: "China", hub: "Shanghai & Chengdu", flag: "🇨🇳", x: 51, y: 32 },
-    { code: "HK", name: "Hong Kong", hub: "Kowloon & Central", flag: "🇭🇰", x: 55, y: 46 },
-    { code: "TW", name: "Taiwan", hub: "Taipei & Tainan", flag: "🇹🇼", x: 64, y: 45 },
-    { code: "KR", name: "South Korea", hub: "Seoul & Busan", flag: "🇰🇷", x: 72, y: 29 },
-    { code: "JP", name: "Japan", hub: "Tokyo & Kyoto", flag: "🇯🇵", x: 84, y: 31 },
+    { id: "malaysia", code: "MY", name: "Malaysia", landmark: "Kek Lok Si Pagoda", hub: "Kek Lok Si Pagoda · Penang & KL", ambience: "Hilltop lantern pagodas, warm kopitiam breeze, and welcoming community spirit.", flag: "🇲🇾", x: 30, y: 73, accent_hex: "#F59E0B" },
+    { id: "singapore", code: "SG", name: "Singapore", landmark: "Merlion Fountain", hub: "Merlion Fountain · Marina Bay", ambience: "Sparkling waterfront breeze, garden walkways, and bustling crossroads energy.", flag: "🇸🇬", x: 34, y: 81, accent_hex: "#0EA5E9" },
+    { id: "indonesia", code: "ID", name: "Indonesia", landmark: "Tirta Empul Spring", hub: "Tirta Empul Spring · Bali & Nusantara", ambience: "Clear mountain courtyard springs, frangipani blossoms, and calm renewal.", flag: "🇮🇩", x: 45, y: 89, accent_hex: "#10B981" },
+    { id: "thailand", code: "TH", name: "Thailand", landmark: "Erawan Shrine", hub: "Erawan Shrine · Bangkok", ambience: "Golden jasmine garlands, warm evening lamps, and joyful city rhythm.", flag: "🇹🇭", x: 27, y: 54, accent_hex: "#EAB308" },
+    { id: "philippines", code: "PH", name: "Philippines", landmark: "Binondo Arch", hub: "Binondo Arch · Manila", ambience: "Festive crimson arches, friendly street food lanes, and generous smiles.", flag: "🇵🇭", x: 63, y: 63, accent_hex: "#EF4444" },
+    { id: "vietnam", code: "VN", name: "Vietnam", landmark: "Hoan Kiem Tower", hub: "Hoan Kiem Tower · Hanoi", ambience: "Jade lakeside reflections, willow breezes, and timeless tortoise legends.", flag: "🇻🇳", x: 44, y: 52, accent_hex: "#16A34A" },
+    { id: "japan", code: "JP", name: "Japan", landmark: "Gotokuji Temple", hub: "Gotokuji Temple · Tokyo", ambience: "Rows of serene Maneki-neko charms nestled beneath whispering cedar trees.", flag: "🇯🇵", x: 86, y: 29, accent_hex: "#EC4899" },
+    { id: "south_korea", code: "KR", name: "South Korea", landmark: "Namsan Wish Locks", hub: "Namsan Wish Locks · Seoul", ambience: "Panoramic hilltop terraces lined with colorful keepsake wish padlocks.", flag: "🇰🇷", x: 72, y: 27, accent_hex: "#6366F1" },
+    { id: "taiwan", code: "TW", name: "Taiwan", landmark: "Jiufen Lantern Alley", hub: "Jiufen Lantern Alley · New Taipei", ambience: "Misty mountainside stone steps glowing softly with warm tea-house lanterns.", flag: "🇹🇼", x: 65, y: 44, accent_hex: "#F97316" },
+    { id: "hong_kong", code: "HK", name: "Hong Kong", landmark: "Wong Tai Sin Garden", hub: "Wong Tai Sin Garden · Kowloon", ambience: "Koi bridges, pavilions, and bright harbor energy where good wishes gather.", flag: "🇭🇰", x: 54, y: 44, accent_hex: "#DC2626" },
+    { id: "china", code: "CN", name: "China", landmark: "Temple of Heaven", hub: "Temple of Heaven · Beijing", ambience: "Azure-roofed circular halls, cypress parks, and peaceful morning tai chi.", flag: "🇨🇳", x: 52, y: 24, accent_hex: "#2563EB" },
+    { id: "brunei", code: "BN", name: "Brunei", landmark: "Kampong Ayer", hub: "Kampong Ayer · Bandar Seri Begawan", ambience: "Golden-hour river walkways, stilt boardwalks, and calm Borneo hospitality.", flag: "🇧🇳", x: 51, y: 75, accent_hex: "#D97706" },
+    { id: "cambodia", code: "KH", name: "Cambodia", landmark: "Angkor Lotus Terrace", hub: "Angkor Lotus Terrace · Siem Reap", ambience: "Sunlit carved stone terraces overlooking peaceful blooming lotus ponds.", flag: "🇰🇭", x: 36, y: 60, accent_hex: "#8B5CF6" },
+  ];
+
+  const FALLBACK_WISHING_CATEGORIES = [
+    "Career",
+    "Studies",
+    "Health & Calm",
+    "Family",
+    "Personal Growth",
+    "Good Vibes",
+  ];
+
+  const FALLBACK_FORTUNE_CATEGORIES = [
+    "Job Lead",
+    "Collaboration",
+    "Mentorship",
+    "Startup / Side Project",
+    "Good News",
+    "Practical Tip",
   ];
 
   const FALLBACK_SUGGESTED_NAMES = [
@@ -515,7 +606,53 @@
   }
 
   function getAvatarOptions() {
-    return cachedCatalog.avatar_options || FALLBACK_AVATAR_OPTIONS;
+    const apiOpts = cachedCatalog && cachedCatalog.avatar_options;
+    if (apiOpts && apiOpts.byGender && apiOpts.byGender.male && apiOpts.byGender.female) {
+      return apiOpts;
+    }
+    return FALLBACK_AVATAR_OPTIONS;
+  }
+
+  function getDefaultAvatarConfig(gender = "female") {
+    const g = String(gender || "female").toLowerCase() === "male" ? "male" : "female";
+    if (g === "male") {
+      return {
+        gender: "male",
+        skinTone: "warm_peach",
+        hairstyle: "comma_hair",
+        hairColor: "espresso_black",
+        attire: "varsity_jacket",
+        attireColor: "royal_navy",
+        eyewear: "none",
+        headgear: "none",
+      };
+    }
+    return {
+      gender: "female",
+      skinTone: "warm_peach",
+      hairstyle: "airy_long",
+      hairColor: "cocoa_black",
+      attire: "academy_cardigan",
+      attireColor: "blossom_pink",
+      eyewear: "none",
+      headgear: "none",
+    };
+  }
+
+  function getAvatarOptionsForGender(gender = "female") {
+    const opts = getAvatarOptions();
+    const g = String(gender || "female").toLowerCase() === "male" ? "male" : "female";
+    const gOpts = (opts.byGender && opts.byGender[g]) || FALLBACK_AVATAR_OPTIONS.byGender[g];
+    return {
+      gender: opts.gender || FALLBACK_AVATAR_OPTIONS.gender,
+      skinTone: opts.skinTone || FALLBACK_AVATAR_OPTIONS.skinTone,
+      eyewear: opts.eyewear || FALLBACK_AVATAR_OPTIONS.eyewear,
+      hairstyle: gOpts.hairstyle,
+      hairColor: gOpts.hairColor,
+      attire: gOpts.attire,
+      attireColor: gOpts.attireColor,
+      headgear: gOpts.headgear,
+    };
   }
 
   function getNetworkingGoals() {
@@ -528,6 +665,26 @@
     return Array.isArray(cachedCatalog.fortune_world_countries) && cachedCatalog.fortune_world_countries.length
       ? cachedCatalog.fortune_world_countries
       : FALLBACK_COUNTRIES;
+  }
+
+  function getPlazaById(plazaId) {
+    const key = String(plazaId || "").trim().toLowerCase();
+    return (
+      getFortuneWorldCountries().find((c) => c.id === key || String(c.code || "").toLowerCase() === key) ||
+      getFortuneWorldCountries()[0]
+    );
+  }
+
+  function getWishingBoardCategories() {
+    return Array.isArray(cachedCatalog.wishing_board_categories) && cachedCatalog.wishing_board_categories.length
+      ? cachedCatalog.wishing_board_categories
+      : FALLBACK_WISHING_CATEGORIES;
+  }
+
+  function getFortuneBoardCategories() {
+    return Array.isArray(cachedCatalog.fortune_board_categories) && cachedCatalog.fortune_board_categories.length
+      ? cachedCatalog.fortune_board_categories
+      : FALLBACK_FORTUNE_CATEGORIES;
   }
 
   function getSuggestedNames() {
@@ -814,8 +971,13 @@
     getLuckyTraitsList,
     getAgeStagesList,
     getAvatarOptions,
+    getAvatarOptionsForGender,
+    getDefaultAvatarConfig,
     getNetworkingGoals,
     getFortuneWorldCountries,
+    getPlazaById,
+    getWishingBoardCategories,
+    getFortuneBoardCategories,
     getSuggestedNames,
     getDefaultTraitsForSpecies,
     formatComboId,
